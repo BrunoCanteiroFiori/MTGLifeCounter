@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PermissionsAndroid, Platform } from "react-native";
+import type { BleManager, Characteristic, Device } from "react-native-ble-plx";
+
+import {
+  BLE_ATT_OVERHEAD,
+  BLE_CHUNK_DELAY_MS,
+  BLE_CONNECT_TIMEOUT_MS,
+  BLE_DEFAULT_CHUNK_SIZE,
+  BLE_GENERIC_SERVICES,
+  BLE_KNOWN_WRITE_SERVICES,
+  BLE_REQUESTED_MTU,
+  BLE_SCAN_TIMEOUT_MS,
+  FEED_LINES_AFTER_PRINT,
+} from "@/constants/printer";
+import { PrinterDevice, PrinterStatus } from "@/types/printer";
+import { toBase64 } from "@/utils/base64";
+import { chunkBytes } from "@/utils/chunkBytes";
+
+interface WriteTarget {
+  serviceUUID: string;
+  characteristicUUID: string;
+  withResponse: boolean;
+  chunkSize: number;
+}
+
+const isSupported = Platform.OS === "android" || Platform.OS === "ios";
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Erro desconhecido de Bluetooth";
+}
+
+async function requestAndroidPermissions(): Promise<boolean> {
+  if (Platform.OS !== "android") return true;
+  const permissions =
+    Number(Platform.Version) >= 31
+      ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
+      : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+  const result = await PermissionsAndroid.requestMultiple(permissions);
+  return permissions.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED);
+}
+
+/** Serviços conhecidos de impressoras térmicas primeiro; senão, qualquer characteristic gravável fora dos serviços genéricos (GAP/GATT). */
+async function findWriteTarget(device: Device): Promise<Omit<WriteTarget, "chunkSize"> | null> {
+  const services = await device.services();
+  const generic = new Set<string>(BLE_GENERIC_SERVICES);
+  const known = new Set<string>(BLE_KNOWN_WRITE_SERVICES);
+  const ordered = [
+    ...services.filter((s) => known.has(s.uuid.toLowerCase())),
+    ...services.filter((s) => !known.has(s.uuid.toLowerCase()) && !generic.has(s.uuid.toLowerCase())),
+  ];
+
+  for (const service of ordered) {
+    const characteristics: Characteristic[] = await service.characteristics();
+    const writable =
+      characteristics.find((c) => c.isWritableWithoutResponse) ?? characteristics.find((c) => c.isWritableWithResponse);
+    if (writable) {
+      return {
+        serviceUUID: service.uuid,
+        characteristicUUID: writable.uuid,
+        withResponse: !writable.isWritableWithoutResponse,
+      };
+    }
+  }
+  return null;
+}
+
+export function useBluetoothPrinter() {
+  const [status, setStatus] = useState<PrinterStatus>("idle");
+  const [devices, setDevices] = useState<PrinterDevice[]>([]);
+  const [connectedDevice, setConnectedDevice] = useState<PrinterDevice | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const managerRef = useRef<BleManager | null>(null);
+  const deviceRef = useRef<Device | null>(null);
+  const targetRef = useRef<WriteTarget | null>(null);
+  const scanTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const disconnectSubRef = useRef<{ remove: () => void } | null>(null);
+
+  // require lazy: o módulo nativo não existe no Expo Web.
+  const getManager = useCallback((): BleManager => {
+    if (!managerRef.current) {
+      const { BleManager: Manager } = require("react-native-ble-plx") as typeof import("react-native-ble-plx");
+      managerRef.current = new Manager();
+    }
+    return managerRef.current;
+  }, []);
+
+  const stopScan = useCallback(() => {
+    if (scanTimeoutRef.current) clearTimeout(scanTimeoutRef.current);
+    scanTimeoutRef.current = null;
+    managerRef.current?.stopDeviceScan();
+    setStatus((current) => (current === "scanning" ? "idle" : current));
+  }, []);
+
+  const startScan = useCallback(async () => {
+    if (!isSupported) {
+      setError("Bluetooth só está disponível no app Android/iOS.");
+      return;
+    }
+    setError(null);
+    setDevices([]);
+
+    if (!(await requestAndroidPermissions())) {
+      setError("Permissão de Bluetooth negada.");
+      return;
+    }
+
+    const manager = getManager();
+    const state = await manager.state();
+    if (state !== "PoweredOn") {
+      setError("Bluetooth desligado. Ative e tente novamente.");
+      return;
+    }
+
+    setStatus("scanning");
+    manager.startDeviceScan(null, { allowDuplicates: false }, (scanError, found) => {
+      if (scanError) {
+        setError(scanError.message);
+        stopScan();
+        return;
+      }
+      const name = found?.name ?? found?.localName;
+      if (!found || !name) return;
+      setDevices((prev) => {
+        if (prev.some((d) => d.id === found.id)) return prev;
+        return [...prev, { id: found.id, name, rssi: found.rssi }].sort(
+          (a, b) => (b.rssi ?? -999) - (a.rssi ?? -999),
+        );
+      });
+    });
+    scanTimeoutRef.current = setTimeout(stopScan, BLE_SCAN_TIMEOUT_MS);
+  }, [getManager, stopScan]);
+
+  const disconnect = useCallback(async () => {
+    disconnectSubRef.current?.remove();
+    disconnectSubRef.current = null;
+    const device = deviceRef.current;
+    deviceRef.current = null;
+    targetRef.current = null;
+    setConnectedDevice(null);
+    setStatus("idle");
+    if (device) await device.cancelConnection().catch(() => undefined);
+  }, []);
+
+  const connect = useCallback(
+    async (target: PrinterDevice): Promise<boolean> => {
+      stopScan();
+      setError(null);
+      try {
+        await disconnect();
+        setStatus("connecting");
+        const manager = getManager();
+        let device = await manager.connectToDevice(target.id, { timeout: BLE_CONNECT_TIMEOUT_MS });
+        device = await device.discoverAllServicesAndCharacteristics();
+
+        const writeTarget = await findWriteTarget(device);
+        if (!writeTarget) throw new Error("Nenhuma característica de escrita encontrada nessa impressora.");
+
+        let chunkSize = BLE_DEFAULT_CHUNK_SIZE;
+        try {
+          const withMtu = await device.requestMTU(BLE_REQUESTED_MTU);
+          chunkSize = Math.max(BLE_DEFAULT_CHUNK_SIZE, withMtu.mtu - BLE_ATT_OVERHEAD);
+        } catch {
+          // iOS negocia o MTU sozinho e rejeita requestMTU; o payload padrão continua válido.
+        }
+
+        deviceRef.current = device;
+        targetRef.current = { ...writeTarget, chunkSize };
+        disconnectSubRef.current = device.onDisconnected(() => {
+          deviceRef.current = null;
+          targetRef.current = null;
+          setConnectedDevice(null);
+          setStatus("idle");
+        });
+        setConnectedDevice(target);
+        setStatus("connected");
+        return true;
+      } catch (e) {
+        setError(errorMessage(e));
+        setStatus("idle");
+        return false;
+      }
+    },
+    [disconnect, getManager, stopScan],
+  );
+
+  const print = useCallback(async (bytes: Uint8Array) => {
+    const device = deviceRef.current;
+    const target = targetRef.current;
+    if (!device || !target) throw new Error("Impressora não conectada.");
+
+    const feed = new Uint8Array([0x1b, 0x64, FEED_LINES_AFTER_PRINT]); // ESC d n
+    const payload = new Uint8Array(bytes.length + feed.length);
+    payload.set(bytes, 0);
+    payload.set(feed, bytes.length);
+
+    for (const part of chunkBytes(payload, target.chunkSize)) {
+      const value = toBase64(part);
+      if (target.withResponse) {
+        await device.writeCharacteristicWithResponseForService(target.serviceUUID, target.characteristicUUID, value);
+      } else {
+        await device.writeCharacteristicWithoutResponseForService(target.serviceUUID, target.characteristicUUID, value);
+        await sleep(BLE_CHUNK_DELAY_MS);
+      }
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (scanTimeoutRef.current) clearTimeout(scanTimeoutRef.current);
+      disconnectSubRef.current?.remove();
+      deviceRef.current?.cancelConnection().catch(() => undefined);
+      managerRef.current?.destroy().catch(() => undefined);
+      managerRef.current = null;
+    },
+    [],
+  );
+
+  return {
+    isSupported,
+    status,
+    devices,
+    connectedDevice,
+    error,
+    isConnected: status === "connected",
+    startScan,
+    stopScan,
+    connect,
+    disconnect,
+    print,
+  };
+}

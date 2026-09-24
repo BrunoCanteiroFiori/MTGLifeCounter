@@ -1,0 +1,249 @@
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Animated, Image, Modal, Pressable, Text, TextInput, View } from "react-native";
+
+import { Button } from "@/components/common/Button";
+import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { PrinterPicker } from "@/components/search/PrinterPicker";
+import { TokenCarousel } from "@/components/search/TokenCarousel";
+import { PRINTER_WIDTHS } from "@/constants/printer";
+import { useBluetoothPrinter } from "@/hooks/useBluetoothPrinter";
+import { useScryfallSearch } from "@/hooks/useScryfallSearch";
+import { PrinterDevice } from "@/types/printer";
+import { extractImageUrl } from "@/utils/scryfallApi";
+import { styles } from "./styles";
+
+const PRINTER_WIDTH_OPTIONS = PRINTER_WIDTHS.map((w) => ({ label: `${w}px`, value: w }));
+const REVEAL_DURATION_MS = 1400;
+
+export function CardSearchLauncher() {
+  const [modalOpen, setModalOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const printer = useBluetoothPrinter();
+  const {
+    query,
+    setQuery,
+    isListening,
+    isSearching,
+    isPrinting,
+    printerWidth,
+    setPrinterWidth,
+    results,
+    selectedIndex,
+    setSelectedIndex,
+    selectedCard,
+    visible,
+    printPreview,
+    printError,
+    startListening,
+    stopListening,
+    search,
+    dismiss,
+    cancel,
+    confirmPrint,
+    finishPrint,
+  } = useScryfallSearch(printer.print);
+
+  const revealProgress = useRef(new Animated.Value(0)).current;
+  const hasStartedReveal = useRef(false);
+  const hasFinishedReveal = useRef(false);
+
+  useEffect(() => {
+    if (!printPreview) {
+      revealProgress.setValue(0);
+      hasStartedReveal.current = false;
+      hasFinishedReveal.current = false;
+      return;
+    }
+    if (hasStartedReveal.current) return;
+    hasStartedReveal.current = true;
+
+    const finishOnce = () => {
+      if (hasFinishedReveal.current) return;
+      hasFinishedReveal.current = true;
+      finishPrint();
+    };
+
+    Animated.timing(revealProgress, {
+      toValue: 1,
+      duration: REVEAL_DURATION_MS,
+      useNativeDriver: false,
+    }).start(() => setTimeout(finishOnce, 400));
+
+    const fallback = setTimeout(finishOnce, REVEAL_DURATION_MS + 1200);
+    return () => clearTimeout(fallback);
+  }, [printPreview, revealProgress, finishPrint]);
+
+  const clipHeight = revealProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["100%", "0%"],
+  });
+
+  const handleSearch = () => {
+    setModalOpen(false);
+    search();
+  };
+
+  const handleConfirm = () => {
+    if (printer.isConnected) confirmPrint();
+    else setPickerOpen(true);
+  };
+
+  const handleOpenPicker = () => {
+    setPickerOpen(true);
+    printer.startScan();
+  };
+
+  const handleSelectPrinter = async (device: PrinterDevice) => {
+    const connected = await printer.connect(device);
+    if (!connected) return;
+    setPickerOpen(false);
+    confirmPrint();
+  };
+
+  const handleClosePicker = () => {
+    printer.stopScan();
+    setPickerOpen(false);
+  };
+
+  const handleMicPress = () => {
+    if (isListening) stopListening();
+    else startListening();
+  };
+
+  const selectedImageUrl = selectedCard ? extractImageUrl(selectedCard) : null;
+  const hasCards = !!results && results.cards.length > 0;
+
+  return (
+    <>
+      <Pressable style={styles.fab} onPress={() => setModalOpen(true)}>
+        <Text style={styles.fabIcon}>🔍</Text>
+      </Pressable>
+
+      <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setModalOpen(false)}>
+          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+            <Text style={styles.modalTitle}>Buscar carta</Text>
+
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                placeholder="Nome da carta..."
+                placeholderTextColor="#A0A0A0"
+                value={query}
+                onChangeText={setQuery}
+                onSubmitEditing={handleSearch}
+                returnKeyType="search"
+                autoFocus
+              />
+              <Pressable
+                style={[styles.micBtn, isListening && styles.micBtnActive]}
+                onPress={handleMicPress}
+              >
+                <Text style={styles.micIcon}>{isListening ? "⏹" : "🎤"}</Text>
+              </Pressable>
+            </View>
+
+            <Text style={styles.hint}>
+              {isListening ? "Ouvindo... fale o nome da carta" : "Digite ou fale o nome da carta"}
+            </Text>
+
+            <View style={styles.actionsRow}>
+              <View style={styles.actionBtn}>
+                <Button label="Cancelar" variant="secondary" onPress={() => setModalOpen(false)} />
+              </View>
+              <View style={styles.actionBtn}>
+                <Button label="Buscar" onPress={handleSearch} disabled={!query.trim()} />
+              </View>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={isSearching || visible} transparent animationType="fade" onRequestClose={dismiss}>
+        <Pressable style={styles.overlayBackdrop} onPress={printPreview ? undefined : dismiss}>
+          <Pressable style={styles.overlayCard} onPress={(e) => e.stopPropagation()}>
+            {isSearching && <ActivityIndicator size="large" color="#8B5CF6" />}
+
+            {!isSearching && hasCards && !printPreview && (
+              <>
+                <TokenCarousel
+                  cards={results!.cards}
+                  selectedIndex={selectedIndex}
+                  onChangeIndex={setSelectedIndex}
+                />
+                {results!.cards.length === 1 && (
+                  <Text style={styles.cardName}>{selectedCard?.name}</Text>
+                )}
+                {results!.queryUsed ? <Text style={styles.hint}>{results!.queryUsed}</Text> : null}
+
+                {isPrinting ? (
+                  <>
+                    <ActivityIndicator size="small" color="#8B5CF6" />
+                    <Text style={styles.hint}>Enviando para a impressora...</Text>
+                  </>
+                ) : (
+                  <>
+                    <Pressable onPress={handleOpenPicker}>
+                      <Text style={styles.hint}>
+                        {printer.connectedDevice
+                          ? `Impressora: ${printer.connectedDevice.name} (trocar)`
+                          : "Selecionar impressora Bluetooth"}
+                      </Text>
+                    </Pressable>
+                    {printError ? <Text style={styles.errorText}>{printError}</Text> : null}
+                    <SegmentedControl
+                      options={PRINTER_WIDTH_OPTIONS}
+                      value={printerWidth}
+                      onChange={setPrinterWidth}
+                    />
+                    <View style={styles.actionsRow}>
+                      <View style={styles.actionBtn}>
+                        <Button label="Cancelar" variant="secondary" onPress={cancel} />
+                      </View>
+                      <View style={styles.actionBtn}>
+                        <Button label="Confirmar" onPress={handleConfirm} />
+                      </View>
+                    </View>
+                  </>
+                )}
+              </>
+            )}
+
+            {!isSearching && hasCards && printPreview && selectedImageUrl && (
+              <>
+                <View style={styles.revealContainer}>
+                  <Image
+                    source={{ uri: printPreview.uri }}
+                    style={styles.revealGrayBase}
+                    resizeMode="stretch"
+                  />
+                  <Animated.View style={[styles.revealClip, { height: clipHeight }]}>
+                    <Image
+                      source={{ uri: selectedImageUrl }}
+                      style={styles.revealColorImage}
+                      resizeMode="contain"
+                    />
+                  </Animated.View>
+                </View>
+                <Text style={styles.hint}>Convertendo para impressão térmica...</Text>
+              </>
+            )}
+
+            {!isSearching && results && !hasCards && results.error && (
+              <Text style={styles.errorText}>{results.error}</Text>
+            )}
+          </Pressable>
+        </Pressable>
+        <PrinterPicker
+          visible={pickerOpen}
+          status={printer.status}
+          devices={printer.devices}
+          error={printer.error}
+          onScan={printer.startScan}
+          onSelect={handleSelectPrinter}
+          onClose={handleClosePicker}
+        />
+        </Modal>
+    </>
+  );
+}

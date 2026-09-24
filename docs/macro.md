@@ -1,0 +1,50 @@
+# Visão Macro — MTG Life Counter
+
+## O que é
+
+App de contador de vida pra Magic: The Gathering (foco Commander/EDH: vida inicial 40, 2-8 jogadores). 100% front-end, sem backend, sem persistência — estado vive só na sessão do app.
+
+## Stack real
+
+- React Native + Expo SDK 57, `expo-router` (file-based, `app/`)
+- React 19, TypeScript
+- Estado global: Context API + `useReducer` (`GameContext` + `gameReducer`)
+- Web/mobile via `react-native-web`
+- `expo-speech-recognition` (voz), `expo-blur` (efeito visual sorteio), `jpeg-js` (decode de imagem), `react-native-ble-plx` (Bluetooth LE pra impressora térmica; exige development build, não roda no Expo Go/Web)
+- `@react-native-async-storage/async-storage` está no `package.json` mas **não é usado em nenhum lugar** — não há persistência implementada.
+
+## Domínios da aplicação
+
+1. **Contador de vida multiplayer** — grade de jogadores, vida, cores, nomes.
+2. **Sub-indicadores por jogador** — dano de comandante (por oponente), veneno, mana (WUBRGC), contadores genéricos.
+3. **Turno** — jogador ativo, cronômetro, avanço de turno, sorteio de primeiro jogador.
+4. **Busca de token no Scryfall** — busca por voz/texto em português, tradução PT→EN, parsing de atributos (P/T, habilidades, tipo de criatura).
+5. **Impressão térmica de token** — conversão da imagem da carta em bitmap ESC/POS (dithering) pra impressora térmica e envio dos bytes via Bluetooth LE (scan, conexão, escrita em chunks — `useBluetoothPrinter`).
+
+Os domínios 4 e 5 não estão descritos no `CLAUDE.md` mas existem no código (`useScryfallSearch`, `scryfallApi.ts`, `useBluetoothPrinter`, `imageProcessing.ts`, `CardSearchLauncher`, `PrinterPicker`, `TokenCarousel`).
+
+## Fluxo de alto nível
+
+```
+app/_layout.tsx (GameProvider)
+      │
+      ▼
+app/index.tsx → GameScreen
+      │
+      ├── Header: Stepper (nº jogadores, vida inicial) + Sortear 1º jogador + Novo jogo
+      ├── PlayerGrid → PlayerCard (por jogador)
+      │        └── Modais: CommanderDamageTracker | CounterTracker | ManaTracker | ColorSwatchPicker
+      └── CardSearchLauncher (FAB) → busca Scryfall → TokenCarousel → impressão térmica
+                        └── PrinterPicker (modal de scan/seleção Bluetooth)
+```
+
+Não existe tela de setup separada: configuração (nº jogadores, vida inicial) e jogo convivem na mesma `GameScreen`, via `useGameConfig`. Isso diverge da regra 5 de "Fluxo de configuração inicial → jogo" do `CLAUDE.md`, que previa telas separadas.
+
+## Limites conhecidos
+
+- Sem rede persistente exceto chamadas pontuais (Scryfall search, MyMemory translate) — falha de rede degrada graciosamente (retorna vazio/texto original), não quebra o app.
+- Impressão só em Android/iOS via BLE; impressoras Bluetooth Classic (SPP) não são suportadas. Conexão não é persistida entre sessões (sem AsyncStorage).
+- Sem testes automatizados no repositório.
+- Sem navegação multi-tela real (expo-router configurado mas só uma rota, `index`).
+
+Ver também: [micro.md](micro.md) (estrutura de pastas e componentes) e [regras-negocio.md](regras-negocio.md) (regras e invariantes).

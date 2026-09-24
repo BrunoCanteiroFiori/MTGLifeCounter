@@ -1,0 +1,102 @@
+# Visão Micro — Estrutura de Código
+
+## Árvore real
+
+```
+app/
+  _layout.tsx         # GestureHandlerRootView > SafeAreaProvider > GameProvider > Stack (1 rota)
+  index.tsx            # renderiza GameScreen
+
+src/
+  components/
+    common/             # UI genérica, sem domínio MTG
+      Button/
+      SegmentedControl/
+      Stepper/
+    player/             # UI de domínio "jogador"
+      ColorSwatchPicker/
+      CommanderDamageTracker/
+      CounterTracker/
+      LifeCounter/
+      ManaTracker/
+      PlayerCard/       # compõe os trackers acima em modais
+      PlayerGrid/        # layout responsivo da grade de PlayerCard
+    search/             # UI de domínio "busca de token"
+      CardSearchLauncher/  # FAB + modal de busca + fluxo de impressão (compõe useBluetoothPrinter + useScryfallSearch)
+      PrinterPicker/        # modal de scan/seleção de impressora Bluetooth
+      TokenCarousel/        # carrossel de resultados do Scryfall
+
+  screens/
+    GameScreen/         # única screen; orquestra hooks + Context
+
+  hooks/
+    useGameConfig.ts       # config global (jogadores, vida inicial, 1º jogador, reset)
+    usePlayerActions.ts    # mutações por jogador (vida, nome, cor, dano cmd, veneno, mana, contadores)
+    useTurn.ts             # jogador ativo, turno, avançar turno
+    useElapsedSeconds.ts   # cronômetro do turno atual
+    useFirstPlayerSpin.ts  # animação de sorteio do 1º jogador
+    useResponsive.ts       # breakpoint via useWindowDimensions (único ponto de leitura de dimensões)
+    useScryfallSearch.ts   # estado da busca de token: voz, texto, resultados, conversão + envio (recebe sendToPrinter)
+    useBluetoothPrinter.ts # BLE: permissões, scan, conexão, descoberta de characteristic, envio em chunks
+
+  context/
+    GameContext.tsx     # Provider + useGameContext()
+    gameReducer.ts       # único reducer, todas as actions do domínio de jogo
+
+  types/
+    game.ts              # Player, GameState, GameConfig, ManaColor/Pool, CustomCounter
+    scryfall.ts           # ScryfallCard, CardSearchResult
+    printer.ts             # PrinterStatus, PrinterDevice
+
+  constants/
+    defaults.ts           # DEFAULT_CONFIG, MIN/MAX_PLAYERS, EMPTY_MANA_POOL
+    breakpoints.ts         # mobile/tablet/desktop + getBreakpoint()
+    layout.ts              # PLAYER_ROW_LAYOUT (jogadores por linha na grade)
+    theme.ts               # colors, PLAYER_COLOR_PALETTE, spacing, radius, fontSize
+    printer.ts             # PRINTER_WIDTHS, DEFAULT_PRINTER_WIDTH + constantes BLE (UUIDs de serviço conhecidos, MTU, timeouts, delay entre chunks)
+    mtgDictionary.ts        # dicionário PT->termos Scryfall (números, keywords, tipos de criatura)
+
+  utils/
+    players.ts             # createPlayer(s), pickRandomPlayerId, getSeatOrder (puro)
+    formatTime.ts           # formatMinutesSeconds
+    scryfallApi.ts           # searchCardSmart, extractImageUrl/ThumbnailUrl (chama API Scryfall)
+    queryParser.ts           # parseCardQuery — extrai P/T, keywords, tipo de fala/texto PT/EN
+    translate.ts              # translateToEnglish via MyMemory API
+    imageProcessing.ts        # convertCardForPrint — resize + dithering Floyd-Steinberg + ESC/POS
+    base64.ts                  # toBase64 (usado por png.ts e useBluetoothPrinter)
+    chunkBytes.ts               # chunkBytes — fatia Uint8Array em pedaços de tamanho fixo (puro)
+    png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas
+```
+
+## Padrão por componente
+
+Cada componente em `components/**/<Nome>/` segue:
+- `index.tsx` — JSX + hooks locais de estado visual (ex: `openModal` no `PlayerCard`)
+- `styles.ts` — `StyleSheet.create`, usa `constants/theme.ts`
+- `types.ts` — `interface <Nome>Props` (quando o componente recebe props externas — `PlayerCard`, `PlayerGrid`, `CommanderDamageTracker`, `TokenCarousel`, etc. têm; `CardSearchLauncher` não, pois não recebe props; `PrinterPicker` tem)
+
+Componentes de `components/player` e `components/search` são "burros": recebem dados e callbacks via props (`onAdjustLife`, `onAdjustMana`, etc.), não importam `useGameContext`. Só `GameScreen` (screen) consome o Context diretamente — condiz com a regra 3 do `CLAUDE.md`.
+
+## Pontos de entrada de estado
+
+- Estado do jogo: só `gameReducer.ts` muta `GameState`. `usePlayerActions`/`useGameConfig`/`useTurn` são wrappers finos de `dispatch`, sem lógica própria.
+- Estado visual local (não vaza pro Context): `openModal` em `PlayerCard`, `modalOpen` em `CardSearchLauncher`, `pickerOpen` em `CardSearchLauncher`, estados de `useScryfallSearch` e `useBluetoothPrinter` (busca/impressão/conexão — deliberadamente fora do `GameContext` por não ser estado de partida).
+- `useResponsive()` é o único hook que chama `useWindowDimensions`; nenhum componente usa `Dimensions.get` direto.
+
+## Fluxo da busca/impressão de token (`CardSearchLauncher`)
+
+```
+digitar/falar → useScryfallSearch.search()
+  → parseCardQuery (extrai P/T, keywords, tipo)
+  → se sobrar texto livre: translateToEnglish (MyMemory)
+  → buildAttempts (queries Scryfall da mais específica à mais frouxa, sempre is:token)
+  → searchScryfall (primeira tentativa com resultado vence)
+→ TokenCarousel exibe candidatos (thumbs + seta)
+→ Confirmar: se impressora não conectada → PrinterPicker (startScan → connect) e segue; senão direto
+→ confirmPrint → convertCardForPrint (resize p/ largura da impressora + dithering)
+  → gera bytes ESC/POS + preview PNG
+  → sendToPrinter = useBluetoothPrinter.print (BLE, chunks, await) — erro vira `printError` e mantém o carrossel
+  → sucesso: animação de revelação → clear
+```
+
+Ver [regras-negocio.md](regras-negocio.md) pras regras/invariantes de cada fluxo e [macro.md](macro.md) pra visão geral.

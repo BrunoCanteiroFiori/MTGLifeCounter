@@ -1,0 +1,88 @@
+# Regras de Negócio
+
+Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra abaixo é implementação real, não intenção.
+
+## Configuração de partida
+
+- Jogadores: 2 a 8 (`MIN_PLAYERS`/`MAX_PLAYERS` em [defaults.ts](../src/constants/defaults.ts)). Vida inicial padrão 40, ajustável em passos de 5 (regra da UI em `GameScreen`, não do reducer — o reducer aceita qualquer valor).
+- `SET_PLAYER_COUNT`:
+  - Reduzir corta o array de jogadores do fim pra trás (`slice(0, count)`) — perde-se sempre os últimos assentos, não os selecionados.
+  - Aumentar cria jogadores novos com `createPlayer`, vida = vida inicial atual da config.
+  - Se o `firstPlayerId`/`currentTurnPlayerId` removido não existir mais na lista resultante, ambos são resetados para `null` (partida "perde" o sorteio/turno em andamento).
+- `SET_INITIAL_LIFE`: muda a config **e reseta a vida de todos os jogadores pro novo valor**, incondicionalmente — mesmo no meio de uma partida em andamento. Não afeta poison/mana/dano de comandante/contadores.
+- `RESET_GAME`: zera vida (pra `config.initialLife`), poison, mana, dano de comandante e contadores customizados de todos os jogadores; zera sorteio e turno. Não recria jogadores (mantém id/nome/cor).
+
+## Identidade do jogador
+
+- `id`: `player-{index}-{timestamp}-{random}` — gerado uma vez na criação, nunca recalculado.
+- `color`: atribuída por índice via `colorForIndex` (`PLAYER_COLOR_PALETTE`, 8 cores, cicla com `% length` se houver mais jogadores que cores — com 8 jogadores não repete).
+- Nome e cor são editáveis livremente (`RENAME_PLAYER`, `SET_PLAYER_COLOR`), sem validação de duplicidade ou string vazia.
+
+## Vida
+
+- `ADJUST_LIFE`: soma `delta` (pode ser negativo) direto, **sem clamp**. Vida pode ficar negativa — não há regra de "jogador morto" ou eliminação automática.
+
+## Dano de comandante
+
+- Chave: `commanderDamage[fromPlayerId]` no jogador que **recebeu** o dano — dano é por par (receptor, origem), condizente com a regra de MTG de rastrear dano de cada comandante adversário separadamente.
+- `ADJUST_COMMANDER_DAMAGE`: incrementa o contador de dano **e desconta o mesmo delta da vida do jogador** (`life -= delta`) no mesmo dispatch — um único gesto de UI cobre as duas mutações.
+- O contador de dano em si é clampado em `>= 0` (`Math.max(0, current + delta)`), mas a vida **não é** clampada — dá pra reduzir vida abaixo de zero via dano de comandante.
+- **Eliminação**: jogador é considerado eliminado quando o dano recebido de **um único** oponente atinge `LETHAL_COMMANDER_DAMAGE = 21` ([defaults.ts](../src/constants/defaults.ts)). Eliminação é derivada (`isEliminated` em [players.ts](../src/utils/players.ts)), não é um campo persistido no `Player` — recalculada a partir de `commanderDamage` sempre que necessário.
+- Jogador eliminado continua existindo no estado (vida, mana, contadores intactos, editáveis normalmente) — a única consequência automática é ser pulado no avanço de turno (ver seção Turno). Não há bloqueio de UI nem remoção do jogador.
+
+## Veneno
+
+- `ADJUST_POISON`: clampado em `>= 0`. Sem limite superior nem regra de "10 = derrota" automatizada.
+
+## Mana (WUBRGC)
+
+- 6 cores fixas: W, U, B, R, G, C (incolor) — `ManaColor`/`MANA_COLORS` em [game.ts](../src/types/game.ts).
+- `ADJUST_MANA`: por cor, clampado em `>= 0`.
+- `RESET_MANA`: zera as 6 cores do jogador. Não é automático por turno — é ação manual do usuário (botão dentro do `ManaTracker`).
+
+## Contadores genéricos (customCounters)
+
+- `ADD_CUSTOM_COUNTER`: cria `{ id: "counter-{timestamp}", label, value: 0 }`. Sem limite de quantidade por jogador, sem checagem de label duplicada/vazia no reducer.
+- `ADJUST_CUSTOM_COUNTER`: soma `delta` **sem clamp** — pode ficar negativo (diferente de poison/mana).
+- `REMOVE_CUSTOM_COUNTER`: remove por id, sem confirmação no reducer (a UI decide se confirma).
+
+## Turno e primeiro jogador
+
+- `SET_FIRST_PLAYER`:
+  - Definir um `playerId` não-nulo: fixa `firstPlayerId`, **também** seta `currentTurnPlayerId` pro mesmo jogador, marca `turnStartedAt = Date.now()` e `turnNumber = 1`. Ou seja, sortear o 1º jogador já inicia a partida/turno.
+  - Definir `null`: só limpa `firstPlayerId`, não mexe em turno/cronômetro.
+- `ADVANCE_TURN`:
+  - No-op se não houver jogadores ou `currentTurnPlayerId` for nulo (turno não começou — precisa sortear 1º jogador antes).
+  - Ordem de avanço é `getSeatOrder`, não a ordem crua do array — replica visualmente o sentido horário da mesa (linha de cima esquerda→direita, linha de baixo direita→esquerda; caso especial de 3 jogadores usa o layout do `PlayerGrid` como já sendo horário).
+  - **Jogadores eliminados são pulados**: `nextActivePlayerId` (em [players.ts](../src/utils/players.ts)) anda pela ordem de assento a partir do jogador atual e retorna o primeiro não-eliminado, preservando o sentido horário mesmo saltando eliminados. Se todos estiverem eliminados, a ação é no-op (não há estado de "fim de jogo" implementado).
+  - Isso vale mesmo se o próprio jogador da vez for eliminado no meio do turno dele — o próximo avanço já pula pra frente a partir dele.
+  - `turnNumber` só incrementa quando o próximo jogador da rodada é o `firstPlayerId` — ou seja, conta **rodadas completas**, não passagens de turno individuais. Se o `firstPlayerId` for eliminado, `turnNumber` deixa de incrementar (ele nunca mais é "o próximo") — não há realocação automática do marcador de rodada.
+  - Cada avanço reinicia `turnStartedAt` (cronômetro por jogador, não cronômetro total da partida).
+  - O sorteio do 1º jogador (`SET_FIRST_PLAYER`/`useFirstPlayerSpin`) não leva eliminação em conta — não há eliminados nesse momento porque a partida ainda não começou.
+- Sorteio (`useFirstPlayerSpin`): animação client-side (ids aleatórios piscando) que só serve de efeito visual; o resultado real (`pickRandomPlayerId`) é sorteado **antes** da animação começar e só é aplicado (`commit`) no fim — a animação não influencia quem é sorteado.
+
+## Busca de token (Scryfall)
+
+- Busca é restrita a `is:token` sempre — nunca retorna carta não-token, por design (`buildAttempts`).
+- Prioridade de interpretação: se a fala/texto tiver um **tipo de criatura/artefato reconhecido** (dicionário PT→EN em [mtgDictionary.ts](../src/constants/mtgDictionary.ts)), a busca trava em `type:"X"` e **nunca** usa busca por texto livre — evita falso positivo tipo "tesouro" (tipo Treasure) casando com oracle text de outra carta.
+- Texto livre (nome próprio) só é tentado quando nenhum tipo é reconhecido; nesse caso tenta o texto original em português **e** a tradução via MyMemory (`translateToEnglish`), como candidatos separados, mantendo o original com prioridade maior.
+- Tentativas de query vão da mais específica (tipo + P/T + keywords) até a mais frouxa (só `is:token`), na ordem de score; a primeira tentativa que retornar resultados vence — não busca com todas as combinações.
+- Falha de rede/tradução nunca lança exceção pro chamador: `searchScryfall` retorna `[]`, `translateToEnglish` retorna o texto original. Erro final só aparece como `"Token não encontrado"` quando todas as tentativas falham, ou `"Busca vazia"` se o texto de entrada for vazio.
+- Resultado limitado a `MAX_CANDIDATES = 12` cartas.
+
+## Impressão térmica
+
+- Só duas larguras suportadas: 384px e 576px (`PRINTER_WIDTHS`).
+- Conversão é determinística e independente de hardware: baixa a imagem da carta (JPEG), redimensiona mantendo proporção pra largura da impressora, converte pra grayscale, aplica dithering Floyd–Steinberg (difusão de erro pros vizinhos à direita/baixo), empacota em comando raster ESC/POS (`GS v 0`) prefixado por reset (`ESC @`).
+- Envio via **Bluetooth LE** (`react-native-ble-plx`, `useBluetoothPrinter`): scan → conectar → descobre characteristic gravável (serviços conhecidos de impressoras térmicas primeiro) → escreve em chunks (MTU-3, 20B default) + `ESC d 3` de avanço de papel. Só Android/iOS (dev build; não roda no Expo Go/Web). Impressoras Bluetooth Classic (SPP) sem BLE não são suportadas. O preview visual (`previewUri`) é gerado por um encoder PNG grayscale caseiro (`zlib` "stored").
+- Ordem do fluxo: conversão → envio BLE (aguardado) → animação de "revelação" (clip da imagem colorida sobre o preview em P&B, 1.4s) → fecha o modal. Animação é cosmética e só roda após envio bem-sucedido; falha no envio (ou impressora desconectada) mostra `printError` e mantém o carrossel aberto.
+- Conexão: `Confirmar` sem impressora conectada abre o `PrinterPicker`; escolher um dispositivo conecta e dispara a impressão. Trocar de impressora desconecta a anterior. Desconexão espontânea limpa o estado (nova seleção necessária).
+- BLE: Android 12+ pede `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`, abaixo disso `ACCESS_FINE_LOCATION`; scan expira em 12s; só dispositivos com nome são listados. Escrita usa `withoutResponse` quando a characteristic suporta (15ms entre chunks pra não estourar buffer da impressora), senão `withResponse`. MTU pedido 185 (Android); iOS negocia sozinho.
+- Avanço de papel `ESC d 3` é anexado no envio (`useBluetoothPrinter.print`), não faz parte de `convertCardForPrint`.
+
+## Divergências em relação ao CLAUDE.md
+
+- CLAUDE.md prevê "fluxo de configuração inicial → jogo" com tela de setup separada; a implementação atual funde config e jogo numa única `GameScreen`.
+- CLAUDE.md não documenta os domínios de busca/tradução/impressão de token — são adições reais do código sem contrapartida nas regras de arquitetura.
+- `useBluetoothPrinter` usa `Platform`/`PermissionsAndroid` e `require` lazy do `react-native-ble-plx` (módulo nativo ausente na Web) — hook de infraestrutura fora do padrão puro de `hooks/` do CLAUDE.md, pois encapsula I/O de hardware.
+- `@react-native-async-storage/async-storage` está instalado mas não usado — não constitui persistência (CLAUDE.md permite persistência só se pedida explicitamente).
