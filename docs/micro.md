@@ -35,6 +35,8 @@ src/
     useTurn.ts             # jogador ativo, turno, avançar turno
     useElapsedSeconds.ts   # cronômetro do turno atual
     useFirstPlayerSpin.ts  # animação de sorteio do 1º jogador
+    useHoldRepeat.ts       # toque = tapStep, segurar = holdStep repetido até soltar (handlers pra Pressable)
+    useImmersiveMode.ts    # Android: esconde barra de navegação (reaplica ao voltar pro app)
     useResponsive.ts       # breakpoint via useWindowDimensions (único ponto de leitura de dimensões)
     useScryfallSearch.ts   # estado da busca de token: voz, texto, resultados, conversão + envio (recebe sendToPrinter)
     useBluetoothPrinter.ts # BLE: permissões, scan, conexão, descoberta de characteristic, envio em chunks
@@ -65,6 +67,7 @@ src/
     imageProcessing.ts        # convertCardForPrint — resize + dithering Floyd-Steinberg + ESC/POS
     base64.ts                  # toBase64 (usado por png.ts e useBluetoothPrinter)
     chunkBytes.ts               # chunkBytes — fatia Uint8Array em pedaços de tamanho fixo (puro)
+    lifeFont.ts                 # calculateLifeFontSize — fonte da vida que cabe na caixa (largura x altura)
     png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas
 ```
 

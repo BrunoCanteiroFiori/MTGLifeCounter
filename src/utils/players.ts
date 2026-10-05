@@ -29,8 +29,9 @@ export function pickRandomPlayerId(players: Player[]): string | null {
   return players[Math.floor(Math.random() * players.length)].id;
 }
 
-/** Eliminado quando leva dano letal de comandante (21+) de um único oponente. */
+/** Eliminado com vida em 0 ou menos, ou com dano letal de comandante (21+) de um único oponente. */
 export function isEliminated(player: Player): boolean {
+  if (player.life <= 0) return true;
   return Object.values(player.commanderDamage).some((damage) => damage >= LETHAL_COMMANDER_DAMAGE);
 }
 

@@ -19,14 +19,22 @@ export const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: fontSize.xxl,
   },
+  lifeBox: {
+    flex: 2,
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   life: {
     color: colors.text,
-    fontSize: fontSize.life,
     fontWeight: "800",
-    minWidth: 90,
     textAlign: "center",
+    includeFontPadding: false,
   },
   lifeLow: {
     color: colors.danger,
+  },
+  hidden: {
+    opacity: 0,
   },
 });

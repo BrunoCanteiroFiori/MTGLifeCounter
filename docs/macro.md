@@ -10,7 +10,7 @@ App de contador de vida pra Magic: The Gathering (foco Commander/EDH: vida inici
 - React 19, TypeScript
 - Estado global: Context API + `useReducer` (`GameContext` + `gameReducer`)
 - Web/mobile via `react-native-web`
-- `expo-speech-recognition` (voz), `expo-blur` (efeito visual sorteio), `jpeg-js` (decode de imagem), `react-native-ble-plx` (Bluetooth LE pra impressora térmica; exige development build, não roda no Expo Go/Web)
+- `expo-speech-recognition` (voz), `expo-blur` (efeito visual sorteio), `jpeg-js` (decode de imagem), `expo-navigation-bar` (modo imersivo Android), `react-native-ble-plx` (Bluetooth LE pra impressora térmica; exige development build, não roda no Expo Go/Web)
 - `@react-native-async-storage/async-storage` está no `package.json` mas **não é usado em nenhum lugar** — não há persistência implementada.
 
 ## Domínios da aplicação
@@ -44,6 +44,7 @@ Não existe tela de setup separada: configuração (nº jogadores, vida inicial)
 
 - Sem rede persistente exceto chamadas pontuais (Scryfall search, MyMemory translate) — falha de rede degrada graciosamente (retorna vazio/texto original), não quebra o app.
 - Impressão só em Android/iOS via BLE; impressoras Bluetooth Classic (SPP) não são suportadas. Conexão não é persistida entre sessões (sem AsyncStorage).
+- Tela cheia: status bar escondida (`StatusBar hidden`) e barra de navegação do Android escondida via `useImmersiveMode` (reaparece com swipe da borda). `GameScreen` aplica safe-area insets pra respeitar notch/cutout. Comportamento da barra ao abrir `Modal` nativo não verificado em aparelho real.
 - Sem testes automatizados no repositório.
 - Sem navegação multi-tela real (expo-router configurado mas só uma rota, `index`).
 

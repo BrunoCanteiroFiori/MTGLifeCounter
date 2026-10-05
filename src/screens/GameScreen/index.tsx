@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/common/Button";
 import { Stepper } from "@/components/common/Stepper";
@@ -25,6 +26,7 @@ export function GameScreen() {
   const { isSpinning, highlightId, spin } = useFirstPlayerSpin(setFirstPlayer);
   const { currentTurnPlayerId, turnStartedAt, turnNumber, advanceTurn } = useTurn();
   const elapsedSeconds = useElapsedSeconds(turnStartedAt);
+  const insets = useSafeAreaInsets();
 
   const opponentsOf = (player: Player) =>
     state.players
@@ -32,7 +34,12 @@ export function GameScreen() {
       .map((p) => ({ id: p.id, name: p.name, damage: player.commanderDamage[p.id] ?? 0 }));
 
   return (
-    <View style={styles.screen}>
+    <View
+      style={[
+        styles.screen,
+        { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
+      ]}
+    >
       <View style={styles.header}>
         <Text style={styles.title}>MTG Life Counter</Text>
 
@@ -61,7 +68,7 @@ export function GameScreen() {
             variant="secondary"
             label={isSpinning ? "Sorteando..." : "Sortear 1º jogador"}
             disabled={isSpinning}
-            onPress={() => spin(state.players)}
+            onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
           />
           <Button variant="ghost" label="Novo jogo" onPress={resetGame} />
         </View>
