@@ -81,6 +81,7 @@ export const CREATURE_TYPE_MAP: Record<string, string> = {
   goblins: "Goblin",
   elfo: "Elf",
   elfos: "Elf",
+  "O mano": "Human",
   humano: "Human",
   humanos: "Human",
   soldado: "Soldier",

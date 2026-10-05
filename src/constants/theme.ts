@@ -53,4 +53,5 @@ export const fontSize = {
   xl: 24,
   xxl: 36,
   life: 48,
+  lifeMin: 14,
 } as const;

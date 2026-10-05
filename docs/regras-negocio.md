@@ -20,14 +20,16 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 
 ## Vida
 
-- `ADJUST_LIFE`: soma `delta` (pode ser negativo) direto, **sem clamp**. Vida pode ficar negativa — não há regra de "jogador morto" ou eliminação automática.
+- `ADJUST_LIFE`: soma `delta` (pode ser negativo) direto, **sem clamp**. Vida pode ficar negativa; vida `<= 0` elimina o jogador (ver Eliminação abaixo).
+- Gestos na UI (`LifeCounter` + `useHoldRepeat`): toque aplica `LIFE_TAP_STEP = 1`; segurar aplica `LIFE_HOLD_STEP = 10` após `HOLD_START_DELAY_MS` (350ms) e repete a cada `HOLD_REPEAT_INTERVAL_MS` (250ms) até soltar. O toque curto não dispara quando houve hold. Valores em [defaults.ts](../src/constants/defaults.ts).
+- Fonte da vida é calculada (`calculateLifeFontSize` em [lifeFont.ts](../src/utils/lifeFont.ts)) a partir da caixa medida via `onLayout`, limitada por largura (nº de caracteres, incluindo o `-`) e altura — encolhe até `fontSize.lifeMin` em cards pequenos em vez de cortar.
 
 ## Dano de comandante
 
 - Chave: `commanderDamage[fromPlayerId]` no jogador que **recebeu** o dano — dano é por par (receptor, origem), condizente com a regra de MTG de rastrear dano de cada comandante adversário separadamente.
 - `ADJUST_COMMANDER_DAMAGE`: incrementa o contador de dano **e desconta o mesmo delta da vida do jogador** (`life -= delta`) no mesmo dispatch — um único gesto de UI cobre as duas mutações.
 - O contador de dano em si é clampado em `>= 0` (`Math.max(0, current + delta)`), mas a vida **não é** clampada — dá pra reduzir vida abaixo de zero via dano de comandante.
-- **Eliminação**: jogador é considerado eliminado quando o dano recebido de **um único** oponente atinge `LETHAL_COMMANDER_DAMAGE = 21` ([defaults.ts](../src/constants/defaults.ts)). Eliminação é derivada (`isEliminated` em [players.ts](../src/utils/players.ts)), não é um campo persistido no `Player` — recalculada a partir de `commanderDamage` sempre que necessário.
+- **Eliminação**: jogador é considerado eliminado quando a vida chega a `<= 0` **ou** quando o dano recebido de **um único** oponente atinge `LETHAL_COMMANDER_DAMAGE = 21` ([defaults.ts](../src/constants/defaults.ts)). Eliminação é derivada (`isEliminated` em [players.ts](../src/utils/players.ts)), não é um campo persistido no `Player` — recalculada a partir de `life` e `commanderDamage` sempre que necessário. Como é derivada, subir a vida acima de 0 (ou reduzir o dano de comandante) **revive** o jogador automaticamente.
 - Jogador eliminado continua existindo no estado (vida, mana, contadores intactos, editáveis normalmente) — a única consequência automática é ser pulado no avanço de turno (ver seção Turno). Não há bloqueio de UI nem remoção do jogador.
 
 ## Veneno
@@ -58,7 +60,7 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
   - Isso vale mesmo se o próprio jogador da vez for eliminado no meio do turno dele — o próximo avanço já pula pra frente a partir dele.
   - `turnNumber` só incrementa quando o próximo jogador da rodada é o `firstPlayerId` — ou seja, conta **rodadas completas**, não passagens de turno individuais. Se o `firstPlayerId` for eliminado, `turnNumber` deixa de incrementar (ele nunca mais é "o próximo") — não há realocação automática do marcador de rodada.
   - Cada avanço reinicia `turnStartedAt` (cronômetro por jogador, não cronômetro total da partida).
-  - O sorteio do 1º jogador (`SET_FIRST_PLAYER`/`useFirstPlayerSpin`) não leva eliminação em conta — não há eliminados nesse momento porque a partida ainda não começou.
+  - O sorteio do 1º jogador (`SET_FIRST_PLAYER`/`useFirstPlayerSpin`) só considera jogadores não eliminados: `GameScreen` filtra com `isEliminated` antes de chamar `spin` (jogador com vida 0 antes da partida não pode ser sorteado).
 - Sorteio (`useFirstPlayerSpin`): animação client-side (ids aleatórios piscando) que só serve de efeito visual; o resultado real (`pickRandomPlayerId`) é sorteado **antes** da animação começar e só é aplicado (`commit`) no fim — a animação não influencia quem é sorteado.
 
 ## Busca de token (Scryfall)
@@ -69,6 +71,7 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 - Tentativas de query vão da mais específica (tipo + P/T + keywords) até a mais frouxa (só `is:token`), na ordem de score; a primeira tentativa que retornar resultados vence — não busca com todas as combinações.
 - Falha de rede/tradução nunca lança exceção pro chamador: `searchScryfall` retorna `[]`, `translateToEnglish` retorna o texto original. Erro final só aparece como `"Token não encontrado"` quando todas as tentativas falham, ou `"Busca vazia"` se o texto de entrada for vazio.
 - Resultado limitado a `MAX_CANDIDATES = 12` cartas.
+- Requisições nativas (Android/iOS) enviam `User-Agent: MTGLifeCounter/1.0` + `Accept` customizados (`SCRYFALL_HEADERS`): o Scryfall devolve 400 `generic_user_agent` pro UA padrão do okhttp, e como a falha é engolida o app só mostrava "Token não encontrado". No web os headers não são setados (o navegador já manda UA; header customizado causaria preflight CORS).
 
 ## Impressão térmica
 
