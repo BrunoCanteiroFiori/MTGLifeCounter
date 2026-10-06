@@ -1,7 +1,7 @@
 import React from "react";
 import { View } from "react-native";
 
-import { PLAYER_ROW_LAYOUT } from "@/constants/layout";
+import { PLAYER_COLUMN_LAYOUT, PLAYER_ROW_LAYOUT } from "@/constants/layout";
 import { Player } from "@/types/game";
 import { styles } from "./styles";
 import { PlayerGridProps } from "./types";
@@ -17,14 +17,20 @@ function chunkByRows(players: Player[], rowSizes: number[]): Player[][] {
 }
 
 export function PlayerGrid({ players, renderCard }: PlayerGridProps) {
-  if (players.length === 3) {
+  const columns = PLAYER_COLUMN_LAYOUT[players.length];
+
+  if (columns) {
     return (
       <View style={styles.row}>
-        <View style={styles.cell}>{renderCard(players[0])}</View>
-        <View style={[styles.cell, styles.col]}>
-          <View style={styles.cell}>{renderCard(players[1])}</View>
-          <View style={styles.cell}>{renderCard(players[2])}</View>
-        </View>
+        {columns.map((seatIndexes, i) => (
+          <View key={i} style={[styles.cell, styles.col]}>
+            {seatIndexes.map((seatIndex) => (
+              <View key={players[seatIndex].id} style={styles.cell}>
+                {renderCard(players[seatIndex])}
+              </View>
+            ))}
+          </View>
+        ))}
       </View>
     );
   }

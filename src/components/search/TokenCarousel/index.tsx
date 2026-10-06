@@ -1,11 +1,11 @@
 import React from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 
-import { extractImageUrl, extractThumbnailUrl } from "@/utils/scryfallApi";
+import { extractImageUrl, extractThumbnailUrl, scryfallImageSource } from "@/utils/scryfallApi";
 import { styles } from "./styles";
 import { TokenCarouselProps } from "./types";
 
-export function TokenCarousel({ cards, selectedIndex, onChangeIndex }: TokenCarouselProps) {
+export function TokenCarousel({ cards, selectedIndex, onChangeIndex, maxImageHeight }: TokenCarouselProps) {
   const card = cards[selectedIndex];
   if (!card) return null;
 
@@ -28,7 +28,8 @@ export function TokenCarousel({ cards, selectedIndex, onChangeIndex }: TokenCaro
 
         <View style={styles.imageWrapper}>
           {imageUrl && (
-            <Image source={{ uri: imageUrl }} style={styles.cardImage} resizeMode="contain" />
+            <Image source={scryfallImageSource(imageUrl)} style={[styles.cardImage, maxImageHeight !== undefined && { maxHeight: maxImageHeight }]}
+              resizeMode="contain" />
           )}
         </View>
 
@@ -61,7 +62,7 @@ export function TokenCarousel({ cards, selectedIndex, onChangeIndex }: TokenCaro
                 onPress={() => onChangeIndex(index)}
                 style={[styles.thumbWrapper, isSelected && styles.thumbWrapperSelected]}
               >
-                <Image source={{ uri: thumbUrl }} style={styles.thumbImage} resizeMode="cover" />
+                <Image source={scryfallImageSource(thumbUrl)} style={styles.thumbImage} resizeMode="cover" />
               </Pressable>
             );
           })}

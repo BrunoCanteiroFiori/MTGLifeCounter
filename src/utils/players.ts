@@ -1,5 +1,5 @@
 import { EMPTY_MANA_POOL, LETHAL_COMMANDER_DAMAGE } from "@/constants/defaults";
-import { PLAYER_ROW_LAYOUT } from "@/constants/layout";
+import { PLAYER_COLUMN_LAYOUT, PLAYER_ROW_LAYOUT } from "@/constants/layout";
 import { PLAYER_COLOR_PALETTE } from "@/constants/theme";
 import { Player } from "@/types/game";
 
@@ -38,11 +38,11 @@ export function isEliminated(player: Player): boolean {
 /**
  * Ordem de assento em sentido horário, espelhando o layout visual do PlayerGrid
  * (linha de cima esquerda->direita, linha de baixo direita->esquerda, como um
- * percurso pelo perímetro da mesa). Para 3 jogadores usa o layout especial do grid
- * (um à esquerda, dois à direita), que já é sentido horário na ordem do array.
+ * percurso pelo perímetro da mesa). Layouts em colunas (3, 5 e 6 jogadores) são
+ * montados de modo que a ordem do array já é sentido horário.
  */
 export function getSeatOrder(players: Player[]): Player[] {
-  if (players.length <= 1 || players.length === 3) return players;
+  if (players.length <= 1 || PLAYER_COLUMN_LAYOUT[players.length]) return players;
 
   const rowSizes = PLAYER_ROW_LAYOUT[players.length] ?? [players.length];
   if (rowSizes.length === 1) return players;
@@ -56,6 +56,22 @@ export function getSeatOrder(players: Player[]): Player[] {
 
   const [topRow, bottomRow] = rows;
   return [...topRow, ...[...bottomRow].reverse()];
+}
+
+/**
+ * Indica se o avanço de `fromId` até `toId` (andando pela ordem de assento) passa pelo assento do
+ * jogador inicial, mesmo que ele esteja eliminado e tenha sido pulado — é isso que fecha uma rodada.
+ */
+export function passesRoundStart(seatOrder: Player[], fromId: string, toId: string, firstPlayerId: string | null): boolean {
+  if (!firstPlayerId || seatOrder.length === 0) return false;
+  const startIdx = seatOrder.findIndex((p) => p.id === fromId);
+
+  for (let step = 1; step <= seatOrder.length; step++) {
+    const candidate = seatOrder[(startIdx + step) % seatOrder.length];
+    if (candidate.id === firstPlayerId) return true;
+    if (candidate.id === toId) return false;
+  }
+  return false;
 }
 
 /**

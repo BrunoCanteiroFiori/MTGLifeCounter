@@ -5,11 +5,17 @@ import { Button } from "@/components/common/Button";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { PrinterPicker } from "@/components/search/PrinterPicker";
 import { TokenCarousel } from "@/components/search/TokenCarousel";
+import {
+  CARD_ASPECT_RATIO,
+  TOKEN_LANDSCAPE_RESERVED_HEIGHT,
+  TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO,
+} from "@/constants/layout";
 import { PRINTER_WIDTHS } from "@/constants/printer";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useBluetoothPrinter } from "@/hooks/useBluetoothPrinter";
 import { useScryfallSearch } from "@/hooks/useScryfallSearch";
 import { PrinterDevice } from "@/types/printer";
-import { extractImageUrl } from "@/utils/scryfallApi";
+import { extractImageUrl, scryfallImageSource } from "@/utils/scryfallApi";
 import { styles } from "./styles";
 
 const PRINTER_WIDTH_OPTIONS = PRINTER_WIDTHS.map((w) => ({ label: `${w}px`, value: w }));
@@ -19,6 +25,10 @@ export function CardSearchLauncher() {
   const [modalOpen, setModalOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const printer = useBluetoothPrinter();
+  const { height, isLandscape } = useResponsive();
+  const imageMaxHeight = isLandscape
+    ? height - TOKEN_LANDSCAPE_RESERVED_HEIGHT
+    : height * TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO;
   const {
     query,
     setQuery,
@@ -161,19 +171,27 @@ export function CardSearchLauncher() {
 
       <Modal visible={isSearching || visible} transparent animationType="fade" onRequestClose={dismiss}>
         <Pressable style={styles.overlayBackdrop} onPress={printPreview ? undefined : dismiss}>
-          <Pressable style={styles.overlayCard} onPress={(e) => e.stopPropagation()}>
+          <Pressable
+            style={[styles.overlayCard, isLandscape && styles.overlayCardLandscape]}
+            onPress={(e) => e.stopPropagation()}
+          >
             {isSearching && <ActivityIndicator size="large" color="#8B5CF6" />}
 
             {!isSearching && hasCards && !printPreview && (
-              <>
-                <TokenCarousel
-                  cards={results!.cards}
-                  selectedIndex={selectedIndex}
-                  onChangeIndex={setSelectedIndex}
-                />
-                {results!.cards.length === 1 && (
-                  <Text style={styles.cardName}>{selectedCard?.name}</Text>
-                )}
+              <View style={[styles.overlayBody, isLandscape && styles.overlayBodyLandscape]}>
+                <View style={[styles.pane, isLandscape && styles.paneLandscape]}>
+                  <TokenCarousel
+                    cards={results!.cards}
+                    selectedIndex={selectedIndex}
+                    onChangeIndex={setSelectedIndex}
+                    maxImageHeight={imageMaxHeight}
+                  />
+                  {results!.cards.length === 1 && (
+                    <Text style={styles.cardName}>{selectedCard?.name}</Text>
+                  )}
+                </View>
+
+                <View style={[styles.pane, isLandscape && styles.paneLandscape]}>
                 {results!.queryUsed ? <Text style={styles.hint}>{results!.queryUsed}</Text> : null}
 
                 {isPrinting ? (
@@ -206,12 +224,18 @@ export function CardSearchLauncher() {
                     </View>
                   </>
                 )}
-              </>
+                </View>
+              </View>
             )}
 
             {!isSearching && hasCards && printPreview && selectedImageUrl && (
               <>
-                <View style={styles.revealContainer}>
+                <View
+                  style={[
+                    styles.revealContainer,
+                    isLandscape && { width: (height - TOKEN_LANDSCAPE_RESERVED_HEIGHT) * CARD_ASPECT_RATIO },
+                  ]}
+                >
                   <Image
                     source={{ uri: printPreview.uri }}
                     style={styles.revealGrayBase}
@@ -219,7 +243,7 @@ export function CardSearchLauncher() {
                   />
                   <Animated.View style={[styles.revealClip, { height: clipHeight }]}>
                     <Image
-                      source={{ uri: selectedImageUrl }}
+                      source={scryfallImageSource(selectedImageUrl)}
                       style={styles.revealColorImage}
                       resizeMode="contain"
                     />

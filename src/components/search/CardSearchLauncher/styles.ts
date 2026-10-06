@@ -98,6 +98,28 @@ export const styles = StyleSheet.create({
     maxWidth: 360,
     width: "100%",
   },
+  overlayCardLandscape: {
+    maxWidth: 760,
+  },
+  overlayBody: {
+    width: "100%",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  overlayBodyLandscape: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  paneLandscape: {
+    flex: 1,
+    width: "auto",
+  },
+  pane: {
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+  },
   cardImage: {
     width: "100%",
     aspectRatio: 63 / 88,

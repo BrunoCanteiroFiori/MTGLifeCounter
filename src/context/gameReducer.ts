@@ -1,6 +1,6 @@
 import { DEFAULT_CONFIG } from "@/constants/defaults";
 import { GameState, ManaColor } from "@/types/game";
-import { createPlayer, createPlayers, getSeatOrder, nextActivePlayerId } from "@/utils/players";
+import { createPlayer, createPlayers, getSeatOrder, nextActivePlayerId, passesRoundStart } from "@/utils/players";
 
 export type GameAction =
   | { type: "SET_PLAYER_COUNT"; count: number }
@@ -89,8 +89,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const seatOrder = getSeatOrder(state.players);
       const nextPlayerId = nextActivePlayerId(seatOrder, state.currentTurnPlayerId);
       if (!nextPlayerId) return state; // todos eliminados, nada pra avançar
-      // turno só incrementa quando a rodada dá a volta completa e retorna ao jogador inicial
-      const turnNumber = nextPlayerId === state.firstPlayerId ? state.turnNumber + 1 : state.turnNumber;
+      // turno só incrementa quando a rodada dá a volta completa e passa pelo assento do jogador inicial (mesmo eliminado)
+      const turnNumber = passesRoundStart(seatOrder, state.currentTurnPlayerId, nextPlayerId, state.firstPlayerId)
+        ? state.turnNumber + 1
+        : state.turnNumber;
       return {
         ...state,
         currentTurnPlayerId: nextPlayerId,
