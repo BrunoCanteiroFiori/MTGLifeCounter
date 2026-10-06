@@ -53,7 +53,7 @@ src/
   constants/
     defaults.ts           # DEFAULT_CONFIG, MIN/MAX_PLAYERS, EMPTY_MANA_POOL
     breakpoints.ts         # mobile/tablet/desktop + getBreakpoint()
-    layout.ts              # PLAYER_ROW_LAYOUT (jogadores por linha na grade)
+    layout.ts              # PLAYER_ROW_LAYOUT (7, 8 e 2/4 jogadores por linha), PLAYER_COLUMN_LAYOUT (3, 5, 6 em colunas), medidas do modal de token em paisagem
     theme.ts               # colors, PLAYER_COLOR_PALETTE, spacing, radius, fontSize
     printer.ts             # PRINTER_WIDTHS, DEFAULT_PRINTER_WIDTH + constantes BLE (UUIDs de serviço conhecidos, MTU, timeouts, delay entre chunks)
     mtgDictionary.ts        # dicionário PT->termos Scryfall (números, keywords, tipos de criatura)

@@ -22,7 +22,7 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 
 - `ADJUST_LIFE`: soma `delta` (pode ser negativo) direto, **sem clamp**. Vida pode ficar negativa; vida `<= 0` elimina o jogador (ver Eliminação abaixo).
 - Gestos na UI (`LifeCounter` + `useHoldRepeat`): toque aplica `LIFE_TAP_STEP = 1`; segurar aplica `LIFE_HOLD_STEP = 10` após `HOLD_START_DELAY_MS` (350ms) e repete a cada `HOLD_REPEAT_INTERVAL_MS` (250ms) até soltar. O toque curto não dispara quando houve hold. Valores em [defaults.ts](../src/constants/defaults.ts).
-- Fonte da vida é calculada (`calculateLifeFontSize` em [lifeFont.ts](../src/utils/lifeFont.ts)) a partir da caixa medida via `onLayout`, limitada por largura (nº de caracteres, incluindo o `-`) e altura — encolhe até `fontSize.lifeMin` em cards pequenos em vez de cortar.
+- Fonte da vida é calculada (`calculateLifeFontSize` em [lifeFont.ts](../src/utils/lifeFont.ts)) a partir da caixa medida via `onLayout`, limitada por largura (nº de caracteres, incluindo o `-`) e altura — encolhe até `fontSize.lifeMin` em cards pequenos em vez de cortar. Usa folga de 20% na largura (`WIDTH_SAFETY`) porque a caixa encolhe no card do turno atual (borda de 4px) e a medida pode chegar atrasada; sem folga o número era cortado/ocultado só no jogador da vez.
 
 ## Dano de comandante
 
@@ -55,10 +55,10 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
   - Definir `null`: só limpa `firstPlayerId`, não mexe em turno/cronômetro.
 - `ADVANCE_TURN`:
   - No-op se não houver jogadores ou `currentTurnPlayerId` for nulo (turno não começou — precisa sortear 1º jogador antes).
-  - Ordem de avanço é `getSeatOrder`, não a ordem crua do array — replica visualmente o sentido horário da mesa (linha de cima esquerda→direita, linha de baixo direita→esquerda; caso especial de 3 jogadores usa o layout do `PlayerGrid` como já sendo horário).
+  - Ordem de avanço é `getSeatOrder`, não a ordem crua do array — replica o sentido horário da mesa. Layouts em linhas (2, 4, 7, 8): linha de cima esquerda→direita, linha de baixo direita→esquerda. Layouts em colunas (`PLAYER_COLUMN_LAYOUT`: 3, 5 e 6) são montados com índices de assento de modo que a ordem do array já é horária: 3 = esquerda, topo-direita, baixo-direita; 5 = esquerda, depois duas colunas de 2 (topo-esq, topo-dir, baixo-dir, baixo-esq); 6 = um jogador em cada ponta e 2×2 no meio.
   - **Jogadores eliminados são pulados**: `nextActivePlayerId` (em [players.ts](../src/utils/players.ts)) anda pela ordem de assento a partir do jogador atual e retorna o primeiro não-eliminado, preservando o sentido horário mesmo saltando eliminados. Se todos estiverem eliminados, a ação é no-op (não há estado de "fim de jogo" implementado).
   - Isso vale mesmo se o próprio jogador da vez for eliminado no meio do turno dele — o próximo avanço já pula pra frente a partir dele.
-  - `turnNumber` só incrementa quando o próximo jogador da rodada é o `firstPlayerId` — ou seja, conta **rodadas completas**, não passagens de turno individuais. Se o `firstPlayerId` for eliminado, `turnNumber` deixa de incrementar (ele nunca mais é "o próximo") — não há realocação automática do marcador de rodada.
+  - `turnNumber` incrementa quando o avanço passa pelo **assento** do `firstPlayerId` (`passesRoundStart` em [players.ts](../src/utils/players.ts)) — conta **rodadas completas**, não passagens individuais. Funciona mesmo com o jogador inicial eliminado: o assento dele continua marcando o fechamento da rodada, ele só é pulado como jogador da vez.
   - Cada avanço reinicia `turnStartedAt` (cronômetro por jogador, não cronômetro total da partida).
   - O sorteio do 1º jogador (`SET_FIRST_PLAYER`/`useFirstPlayerSpin`) só considera jogadores não eliminados: `GameScreen` filtra com `isEliminated` antes de chamar `spin` (jogador com vida 0 antes da partida não pode ser sorteado).
 - Sorteio (`useFirstPlayerSpin`): animação client-side (ids aleatórios piscando) que só serve de efeito visual; o resultado real (`pickRandomPlayerId`) é sorteado **antes** da animação começar e só é aplicado (`commit`) no fim — a animação não influencia quem é sorteado.
@@ -71,7 +71,7 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 - Tentativas de query vão da mais específica (tipo + P/T + keywords) até a mais frouxa (só `is:token`), na ordem de score; a primeira tentativa que retornar resultados vence — não busca com todas as combinações.
 - Falha de rede/tradução nunca lança exceção pro chamador: `searchScryfall` retorna `[]`, `translateToEnglish` retorna o texto original. Erro final só aparece como `"Token não encontrado"` quando todas as tentativas falham, ou `"Busca vazia"` se o texto de entrada for vazio.
 - Resultado limitado a `MAX_CANDIDATES = 12` cartas.
-- Requisições nativas (Android/iOS) enviam `User-Agent: MTGLifeCounter/1.0` + `Accept` customizados (`SCRYFALL_HEADERS`): o Scryfall devolve 400 `generic_user_agent` pro UA padrão do okhttp, e como a falha é engolida o app só mostrava "Token não encontrado". No web os headers não são setados (o navegador já manda UA; header customizado causaria preflight CORS).
+- Requisições nativas (Android/iOS) enviam `User-Agent: MTGLifeCounter/1.0` + `Accept` customizados: o Scryfall (API **e** CDN de imagens `cards.scryfall.io`) devolve 400 `generic_user_agent` pro UA padrão do okhttp, e como a falha é engolida o app só mostrava "Token não encontrado". A API usa `SCRYFALL_HEADERS`; imagens usam `scryfallImageSource()` (`<Image>`) e `SCRYFALL_IMAGE_HEADERS` (download pra impressão em `imageProcessing`). No web os headers não são setados (o navegador já manda UA; header customizado causaria preflight CORS).
 
 ## Impressão térmica
 
@@ -89,3 +89,8 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 - CLAUDE.md não documenta os domínios de busca/tradução/impressão de token — são adições reais do código sem contrapartida nas regras de arquitetura.
 - `useBluetoothPrinter` usa `Platform`/`PermissionsAndroid` e `require` lazy do `react-native-ble-plx` (módulo nativo ausente na Web) — hook de infraestrutura fora do padrão puro de `hooks/` do CLAUDE.md, pois encapsula I/O de hardware.
 - `@react-native-async-storage/async-storage` está instalado mas não usado — não constitui persistência (CLAUDE.md permite persistência só se pedida explicitamente).
+
+## Layout da grade e modal de token
+
+- Grade por número de jogadores: 2/4/7/8 em linhas (`PLAYER_ROW_LAYOUT`); 3 = 1 à esquerda + 2 empilhados; 5 = 1 à esquerda + 2×2 à direita; 6 = 1 em cada ponta + 2×2 no meio (`PLAYER_COLUMN_LAYOUT`).
+- Modal de resultado do token (`CardSearchLauncher`) em paisagem: imagem/carrossel à esquerda, opções de impressão e botões à direita (`isLandscape` de `useResponsive`); a altura da imagem é limitada (`TOKEN_LANDSCAPE_RESERVED_HEIGHT`, `TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO`) pra que os botões nunca saiam da tela. A animação de revelação também respeita a altura.

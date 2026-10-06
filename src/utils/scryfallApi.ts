@@ -9,10 +9,22 @@ const MAX_CANDIDATES = 12;
 
 // Scryfall rejeita (400 generic_user_agent) o User-Agent padrão do okhttp/CFNetwork. No web o navegador já
 // envia o próprio, e um header customizado ali forçaria preflight de CORS.
-const SCRYFALL_HEADERS: Record<string, string> =
-  Platform.OS === "web"
-    ? {}
-    : { "User-Agent": "MTGLifeCounter/1.0", Accept: "application/json;q=0.9,*/*;q=0.8" };
+const NATIVE_USER_AGENT = "MTGLifeCounter/1.0";
+const isWeb = Platform.OS === "web";
+
+const SCRYFALL_HEADERS: Record<string, string> = isWeb
+  ? {}
+  : { "User-Agent": NATIVE_USER_AGENT, Accept: "application/json;q=0.9,*/*;q=0.8" };
+
+// o CDN de imagens (cards.scryfall.io) aplica a mesma regra de User-Agent da API
+export const SCRYFALL_IMAGE_HEADERS: Record<string, string> = isWeb
+  ? {}
+  : { "User-Agent": NATIVE_USER_AGENT, Accept: "image/*,*/*;q=0.8" };
+
+/** Source de <Image> pra imagem do Scryfall; headers só no nativo (no web forçariam fetch/CORS). */
+export function scryfallImageSource(uri: string): { uri: string; headers?: Record<string, string> } {
+  return isWeb ? { uri } : { uri, headers: SCRYFALL_IMAGE_HEADERS };
+}
 
 export function extractImageUrl(card: ScryfallCard): string | null {
   if (card.image_uris?.normal) return card.image_uris.normal;

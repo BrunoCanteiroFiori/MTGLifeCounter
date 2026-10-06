@@ -34,6 +34,9 @@ export function LifeCounter({ life, onIncrement, onDecrement }: LifeCounterProps
       <View style={styles.lifeBox} onLayout={handleLayout}>
         <Text
           numberOfLines={1}
+          ellipsizeMode="clip"
+          adjustsFontSizeToFit
+          minimumFontScale={0.5}
           style={[styles.life, life <= 0 && styles.lifeLow, { fontSize: size, lineHeight: size }, !box && styles.hidden]}
         >
           {text}
