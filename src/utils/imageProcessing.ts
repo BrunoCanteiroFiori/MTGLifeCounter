@@ -13,7 +13,12 @@ async function fetchImageRGBA(url: string): Promise<RGBAImage> {
   const response = await fetch(url, { headers: SCRYFALL_IMAGE_HEADERS });
   if (!response.ok) throw new Error(`Falha ao baixar a imagem da carta (${response.status}).`);
   const buffer = await response.arrayBuffer();
-  const decoded = jpeg.decode(new Uint8Array(buffer), { useTArray: true });
+  let decoded: ReturnType<typeof jpeg.decode>;
+  try {
+    decoded = jpeg.decode(new Uint8Array(buffer), { useTArray: true });
+  } catch {
+    throw new Error("A imagem baixada da carta não é um JPEG válido.");
+  }
   return { width: decoded.width, height: decoded.height, data: decoded.data as Uint8Array };
 }
 

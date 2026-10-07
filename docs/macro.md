@@ -10,7 +10,7 @@ App de contador de vida pra Magic: The Gathering (foco Commander/EDH: vida inici
 - React 19, TypeScript
 - Estado global: Context API + `useReducer` (`GameContext` + `gameReducer`)
 - Web/mobile via `react-native-web`
-- `expo-speech-recognition` (voz), `expo-blur` (efeito visual sorteio), `jpeg-js` (decode de imagem), `expo-navigation-bar` (modo imersivo Android), `react-native-ble-plx` (Bluetooth LE pra impressora térmica; exige development build, não roda no Expo Go/Web)
+- `expo-speech-recognition` (voz), `expo-blur` (efeito visual sorteio), `jpeg-js` (decode de imagem), `expo-navigation-bar` (modo imersivo Android), `react-native-ble-plx` (Bluetooth LE pra impressora térmica; exige development build; no Expo Go o recurso é desativado, e no Chrome/Edge do PC o envio usa Web Bluetooth), `expo-dev-client` (development build)
 - `@react-native-async-storage/async-storage` está no `package.json` mas **não é usado em nenhum lugar** — não há persistência implementada.
 
 ## Domínios da aplicação

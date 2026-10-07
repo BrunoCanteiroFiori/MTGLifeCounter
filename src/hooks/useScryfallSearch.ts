@@ -1,9 +1,8 @@
 import { useCallback, useRef, useState } from "react";
-import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
-
 import { DEFAULT_PRINTER_WIDTH, PrinterWidth } from "@/constants/printer";
 import { convertCardForPrint } from "@/utils/imageProcessing";
 import { extractImageUrl, searchCardSmart } from "@/utils/scryfallApi";
+import { isSpeechAvailable, SpeechModule, useSpeechEvent } from "@/utils/speechRecognition";
 
 export interface PrintPreview {
   uri: string;
@@ -42,7 +41,7 @@ export function useScryfallSearch(sendToPrinter: (bytes: Uint8Array) => Promise<
     setVisible(true);
   }, []);
 
-  useSpeechRecognitionEvent("result", (event) => {
+  useSpeechEvent("result", (event) => {
     const transcript = event.results[0]?.transcript;
     if (!transcript) return;
 
@@ -55,7 +54,7 @@ export function useScryfallSearch(sendToPrinter: (bytes: Uint8Array) => Promise<
     }
   });
 
-  useSpeechRecognitionEvent("end", () => {
+  useSpeechEvent("end", () => {
     setIsListening(false);
     const finalText = finalChunks.current.join(" ").trim();
     if (finalText) {
@@ -64,16 +63,17 @@ export function useScryfallSearch(sendToPrinter: (bytes: Uint8Array) => Promise<
     }
   });
 
-  useSpeechRecognitionEvent("error", () => setIsListening(false));
+  useSpeechEvent("error", () => setIsListening(false));
 
   const startListening = useCallback(async () => {
-    const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    if (!SpeechModule) return;
+    const permission = await SpeechModule.requestPermissionsAsync();
     if (!permission.granted) return;
 
     finalChunks.current = [];
     setQuery("");
     setIsListening(true);
-    ExpoSpeechRecognitionModule.start({
+    SpeechModule.start({
       lang: "pt-BR",
       interimResults: true,
       continuous: true,
@@ -81,7 +81,7 @@ export function useScryfallSearch(sendToPrinter: (bytes: Uint8Array) => Promise<
   }, []);
 
   const stopListening = useCallback(() => {
-    ExpoSpeechRecognitionModule.stop();
+    SpeechModule?.stop();
     setIsListening(false);
   }, []);
 
@@ -109,6 +109,7 @@ export function useScryfallSearch(sendToPrinter: (bytes: Uint8Array) => Promise<
     query,
     setQuery,
     isListening,
+    isSpeechAvailable,
     isSearching,
     isPrinting,
     printerWidth,

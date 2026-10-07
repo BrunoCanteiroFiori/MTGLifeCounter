@@ -4,6 +4,7 @@ import { ActivityIndicator, Animated, Image, Modal, Pressable, Text, TextInput, 
 import { Button } from "@/components/common/Button";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { PrinterPicker } from "@/components/search/PrinterPicker";
+import { ScryfallImage } from "@/components/search/ScryfallImage";
 import { TokenCarousel } from "@/components/search/TokenCarousel";
 import {
   CARD_ASPECT_RATIO,
@@ -15,7 +16,7 @@ import { useResponsive } from "@/hooks/useResponsive";
 import { useBluetoothPrinter } from "@/hooks/useBluetoothPrinter";
 import { useScryfallSearch } from "@/hooks/useScryfallSearch";
 import { PrinterDevice } from "@/types/printer";
-import { extractImageUrl, scryfallImageSource } from "@/utils/scryfallApi";
+import { extractImageUrl } from "@/utils/scryfallApi";
 import { styles } from "./styles";
 
 const PRINTER_WIDTH_OPTIONS = PRINTER_WIDTHS.map((w) => ({ label: `${w}px`, value: w }));
@@ -33,6 +34,7 @@ export function CardSearchLauncher() {
     query,
     setQuery,
     isListening,
+    isSpeechAvailable,
     isSearching,
     isPrinting,
     printerWidth,
@@ -146,15 +148,20 @@ export function CardSearchLauncher() {
                 autoFocus
               />
               <Pressable
-                style={[styles.micBtn, isListening && styles.micBtnActive]}
+                style={[styles.micBtn, isListening && styles.micBtnActive, !isSpeechAvailable && styles.micBtnDisabled]}
                 onPress={handleMicPress}
+                disabled={!isSpeechAvailable}
               >
                 <Text style={styles.micIcon}>{isListening ? "⏹" : "🎤"}</Text>
               </Pressable>
             </View>
 
             <Text style={styles.hint}>
-              {isListening ? "Ouvindo... fale o nome da carta" : "Digite ou fale o nome da carta"}
+              {!isSpeechAvailable
+                ? "Voz indisponível neste ambiente (Expo Go/Web) — digite o nome da carta"
+                : isListening
+                  ? "Ouvindo... fale o nome da carta"
+                  : "Digite ou fale o nome da carta"}
             </Text>
 
             <View style={styles.actionsRow}>
@@ -242,11 +249,7 @@ export function CardSearchLauncher() {
                     resizeMode="stretch"
                   />
                   <Animated.View style={[styles.revealClip, { height: clipHeight }]}>
-                    <Image
-                      source={scryfallImageSource(selectedImageUrl)}
-                      style={styles.revealColorImage}
-                      resizeMode="contain"
-                    />
+                    <ScryfallImage url={selectedImageUrl} style={styles.revealColorImage} resizeMode="contain" />
                   </Animated.View>
                 </View>
                 <Text style={styles.hint}>Convertendo para impressão térmica...</Text>

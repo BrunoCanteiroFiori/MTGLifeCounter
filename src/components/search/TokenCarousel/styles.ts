@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 
+import { CARD_ASPECT_RATIO, THUMB_GAP, THUMB_WIDTH } from "@/constants/layout";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 export const styles = StyleSheet.create({
@@ -40,18 +41,21 @@ export const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     textAlign: "center",
   },
+  thumbViewport: {
+    width: "100%",
+  },
   thumbRow: {
     flexDirection: "row",
   },
   thumbWrapper: {
-    width: 44,
-    aspectRatio: 63 / 88,
+    width: THUMB_WIDTH,
+    aspectRatio: CARD_ASPECT_RATIO,
     borderRadius: radius.sm,
-    marginRight: spacing.xs,
+    marginRight: THUMB_GAP,
     overflow: "hidden",
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: "transparent",
-    opacity: 0.6,
+    opacity: 0.55,
   },
   thumbWrapperSelected: {
     borderColor: colors.primary,

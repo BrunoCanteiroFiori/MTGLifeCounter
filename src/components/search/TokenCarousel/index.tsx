@@ -1,11 +1,29 @@
-import React from "react";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { extractImageUrl, extractThumbnailUrl, scryfallImageSource } from "@/utils/scryfallApi";
+import { ScryfallImage } from "@/components/search/ScryfallImage";
+import { THUMB_GAP, THUMB_WIDTH } from "@/constants/layout";
+import { calculateCenteredScrollOffset } from "@/utils/carouselScroll";
+import { extractImageUrl, extractThumbnailUrl } from "@/utils/scryfallApi";
 import { styles } from "./styles";
 import { TokenCarouselProps } from "./types";
 
+const THUMB_STEP = THUMB_WIDTH + THUMB_GAP;
+
 export function TokenCarousel({ cards, selectedIndex, onChangeIndex, maxImageHeight }: TokenCarouselProps) {
+  const thumbViewportRef = useRef<View>(null);
+  const thumbScrollRef = useRef<ScrollView>(null);
+  const thumbContentWidth = cards.length * THUMB_STEP;
+
+  // measure em vez de onLayout: no web o onLayout não dispara dentro do Modal
+  useEffect(() => {
+    thumbViewportRef.current?.measure((_x, _y, viewportWidth) => {
+      if (!viewportWidth) return;
+      const x = calculateCenteredScrollOffset(selectedIndex, THUMB_WIDTH, THUMB_STEP, viewportWidth, thumbContentWidth);
+      thumbScrollRef.current?.scrollTo({ x, animated: true });
+    });
+  }, [selectedIndex, thumbContentWidth]);
+
   const card = cards[selectedIndex];
   if (!card) return null;
 
@@ -28,8 +46,11 @@ export function TokenCarousel({ cards, selectedIndex, onChangeIndex, maxImageHei
 
         <View style={styles.imageWrapper}>
           {imageUrl && (
-            <Image source={scryfallImageSource(imageUrl)} style={[styles.cardImage, maxImageHeight !== undefined && { maxHeight: maxImageHeight }]}
-              resizeMode="contain" />
+            <ScryfallImage
+              url={imageUrl}
+              style={[styles.cardImage, maxImageHeight !== undefined && { maxHeight: maxImageHeight }]}
+              resizeMode="contain"
+            />
           )}
         </View>
 
@@ -51,22 +72,24 @@ export function TokenCarousel({ cards, selectedIndex, onChangeIndex, maxImageHei
       )}
 
       {cards.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbRow}>
-          {cards.map((c, index) => {
-            const thumbUrl = extractThumbnailUrl(c);
-            if (!thumbUrl) return null;
-            const isSelected = index === selectedIndex;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => onChangeIndex(index)}
-                style={[styles.thumbWrapper, isSelected && styles.thumbWrapperSelected]}
-              >
-                <Image source={scryfallImageSource(thumbUrl)} style={styles.thumbImage} resizeMode="cover" />
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <View ref={thumbViewportRef} style={styles.thumbViewport}>
+          <ScrollView ref={thumbScrollRef} horizontal showsHorizontalScrollIndicator={false} style={styles.thumbRow}>
+            {cards.map((c, index) => {
+              const thumbUrl = extractThumbnailUrl(c);
+              if (!thumbUrl) return null;
+              const isSelected = index === selectedIndex;
+              return (
+                <Pressable
+                  key={c.id}
+                  onPress={() => onChangeIndex(index)}
+                  style={[styles.thumbWrapper, isSelected && styles.thumbWrapperSelected]}
+                >
+                  <ScryfallImage url={thumbUrl} style={styles.thumbImage} resizeMode="cover" />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       )}
     </View>
   );

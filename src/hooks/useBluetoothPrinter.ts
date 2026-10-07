@@ -7,8 +7,6 @@ import {
   BLE_CHUNK_DELAY_MS,
   BLE_CONNECT_TIMEOUT_MS,
   BLE_DEFAULT_CHUNK_SIZE,
-  BLE_GENERIC_SERVICES,
-  BLE_KNOWN_WRITE_SERVICES,
   BLE_REQUESTED_MTU,
   BLE_SCAN_TIMEOUT_MS,
   FEED_LINES_AFTER_PRINT,
@@ -16,6 +14,14 @@ import {
 import { PrinterDevice, PrinterStatus } from "@/types/printer";
 import { toBase64 } from "@/utils/base64";
 import { chunkBytes } from "@/utils/chunkBytes";
+import { prioritizeServices } from "@/utils/printerServices";
+import {
+  connectWebPrinter,
+  isWebBluetoothAvailable,
+  requestWebPrinter,
+  WebBluetoothDevice,
+  WebPrinterLink,
+} from "@/utils/webBluetooth";
 
 interface WriteTarget {
   serviceUUID: string;
@@ -24,7 +30,8 @@ interface WriteTarget {
   chunkSize: number;
 }
 
-const isSupported = Platform.OS === "android" || Platform.OS === "ios";
+const isWeb = Platform.OS === "web";
+const isSupported = Platform.OS === "android" || Platform.OS === "ios" || (isWeb && isWebBluetoothAvailable());
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -42,17 +49,11 @@ async function requestAndroidPermissions(): Promise<boolean> {
   return permissions.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED);
 }
 
-/** Serviços conhecidos de impressoras térmicas primeiro; senão, qualquer characteristic gravável fora dos serviços genéricos (GAP/GATT). */
+/** Primeira characteristic gravável, priorizando os serviços conhecidos de impressoras térmicas. */
 async function findWriteTarget(device: Device): Promise<Omit<WriteTarget, "chunkSize"> | null> {
   const services = await device.services();
-  const generic = new Set<string>(BLE_GENERIC_SERVICES);
-  const known = new Set<string>(BLE_KNOWN_WRITE_SERVICES);
-  const ordered = [
-    ...services.filter((s) => known.has(s.uuid.toLowerCase())),
-    ...services.filter((s) => !known.has(s.uuid.toLowerCase()) && !generic.has(s.uuid.toLowerCase())),
-  ];
 
-  for (const service of ordered) {
+  for (const service of prioritizeServices(services)) {
     const characteristics: Characteristic[] = await service.characteristics();
     const writable =
       characteristics.find((c) => c.isWritableWithoutResponse) ?? characteristics.find((c) => c.isWritableWithResponse);
@@ -78,12 +79,18 @@ export function useBluetoothPrinter() {
   const targetRef = useRef<WriteTarget | null>(null);
   const scanTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const disconnectSubRef = useRef<{ remove: () => void } | null>(null);
+  const webLinkRef = useRef<WebPrinterLink | null>(null);
+  const webDevicesRef = useRef(new Map<string, WebBluetoothDevice>());
 
   // require lazy: o módulo nativo não existe no Expo Web.
   const getManager = useCallback((): BleManager => {
     if (!managerRef.current) {
-      const { BleManager: Manager } = require("react-native-ble-plx") as typeof import("react-native-ble-plx");
-      managerRef.current = new Manager();
+      try {
+        const { BleManager: Manager } = require("react-native-ble-plx") as typeof import("react-native-ble-plx");
+        managerRef.current = new Manager();
+      } catch {
+        throw new Error("Módulo Bluetooth indisponível. O Expo Go não inclui; use um development build ou o APK.");
+      }
     }
     return managerRef.current;
   }, []);
@@ -97,21 +104,41 @@ export function useBluetoothPrinter() {
 
   const startScan = useCallback(async () => {
     if (!isSupported) {
-      setError("Bluetooth só está disponível no app Android/iOS.");
+      setError("Bluetooth indisponível. Use o app Android/iOS ou, no PC, Chrome/Edge.");
       return;
     }
     setError(null);
     setDevices([]);
+
+    if (isWeb) {
+      // o seletor do navegador substitui a lista de scan: o usuário escolhe lá e o dispositivo vira o único item
+      setStatus("scanning");
+      try {
+        const found = await requestWebPrinter();
+        webDevicesRef.current.set(found.id, found);
+        setDevices([{ id: found.id, name: found.name ?? "Dispositivo sem nome", rssi: null }]);
+      } catch (e) {
+        if (!(e instanceof Error && e.name === "NotFoundError")) setError(errorMessage(e));
+      } finally {
+        setStatus("idle");
+      }
+      return;
+    }
 
     if (!(await requestAndroidPermissions())) {
       setError("Permissão de Bluetooth negada.");
       return;
     }
 
-    const manager = getManager();
-    const state = await manager.state();
-    if (state !== "PoweredOn") {
-      setError("Bluetooth desligado. Ative e tente novamente.");
+    let manager: BleManager;
+    try {
+      manager = getManager();
+      if ((await manager.state()) !== "PoweredOn") {
+        setError("Bluetooth desligado. Ative e tente novamente.");
+        return;
+      }
+    } catch (e) {
+      setError(errorMessage(e));
       return;
     }
 
@@ -140,6 +167,8 @@ export function useBluetoothPrinter() {
     const device = deviceRef.current;
     deviceRef.current = null;
     targetRef.current = null;
+    webLinkRef.current?.close();
+    webLinkRef.current = null;
     setConnectedDevice(null);
     setStatus("idle");
     if (device) await device.cancelConnection().catch(() => undefined);
@@ -152,12 +181,29 @@ export function useBluetoothPrinter() {
       try {
         await disconnect();
         setStatus("connecting");
+
+        if (isWeb) {
+          const webDevice = webDevicesRef.current.get(target.id);
+          if (!webDevice) throw new Error("Dispositivo não encontrado. Procure novamente.");
+          webLinkRef.current = await connectWebPrinter(webDevice, () => {
+            webLinkRef.current = null;
+            setConnectedDevice(null);
+            setStatus("idle");
+          });
+          setConnectedDevice(target);
+          setStatus("connected");
+          return true;
+        }
+
         const manager = getManager();
         let device = await manager.connectToDevice(target.id, { timeout: BLE_CONNECT_TIMEOUT_MS });
         device = await device.discoverAllServicesAndCharacteristics();
 
         const writeTarget = await findWriteTarget(device);
-        if (!writeTarget) throw new Error("Nenhuma característica de escrita encontrada nessa impressora.");
+        if (!writeTarget) {
+          const found = (await device.services()).map((s) => s.uuid).join(", ") || "nenhum";
+          throw new Error(`Nenhuma característica de escrita encontrada. Serviços: ${found}`);
+        }
 
         let chunkSize = BLE_DEFAULT_CHUNK_SIZE;
         try {
@@ -188,15 +234,22 @@ export function useBluetoothPrinter() {
   );
 
   const print = useCallback(async (bytes: Uint8Array) => {
+    const webLink = webLinkRef.current;
     const device = deviceRef.current;
     const target = targetRef.current;
-    if (!device || !target) throw new Error("Impressora não conectada.");
+    if (!webLink && (!device || !target)) throw new Error("Impressora não conectada.");
 
     const feed = new Uint8Array([0x1b, 0x64, FEED_LINES_AFTER_PRINT]); // ESC d n
     const payload = new Uint8Array(bytes.length + feed.length);
     payload.set(bytes, 0);
     payload.set(feed, bytes.length);
 
+    if (webLink) {
+      for (const part of chunkBytes(payload, webLink.chunkSize)) await webLink.write(part);
+      return;
+    }
+
+    if (!device || !target) throw new Error("Impressora não conectada.");
     for (const part of chunkBytes(payload, target.chunkSize)) {
       const value = toBase64(part);
       if (target.withResponse) {
@@ -212,6 +265,7 @@ export function useBluetoothPrinter() {
     () => () => {
       if (scanTimeoutRef.current) clearTimeout(scanTimeoutRef.current);
       disconnectSubRef.current?.remove();
+      webLinkRef.current?.close();
       deviceRef.current?.cancelConnection().catch(() => undefined);
       managerRef.current?.destroy().catch(() => undefined);
       managerRef.current = null;

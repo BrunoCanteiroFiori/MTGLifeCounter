@@ -23,3 +23,14 @@ export const BLE_ATT_OVERHEAD = 3;
 export const BLE_CHUNK_DELAY_MS = 15;
 
 export const FEED_LINES_AFTER_PRINT = 3;
+
+/** Outros serviços BLE comuns em impressoras térmicas genéricas. O Web Bluetooth só enxerga serviços declarados de antemão. */
+export const BLE_EXTRA_PRINTER_SERVICES = [
+  "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+  "0000fff0-0000-1000-8000-00805f9b34fb",
+  "0000ae30-0000-1000-8000-00805f9b34fb",
+  "0000ae00-0000-1000-8000-00805f9b34fb",
+  "0000fee7-0000-1000-8000-00805f9b34fb",
+] as const;
+
+export const BLE_WEB_CHUNK_SIZE = 100;

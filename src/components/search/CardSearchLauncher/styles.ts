@@ -70,6 +70,9 @@ export const styles = StyleSheet.create({
   micBtnActive: {
     backgroundColor: colors.danger,
   },
+  micBtnDisabled: {
+    opacity: 0.4,
+  },
   micIcon: {
     fontSize: fontSize.lg,
   },

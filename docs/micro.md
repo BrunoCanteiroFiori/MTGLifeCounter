@@ -25,6 +25,7 @@ src/
       CardSearchLauncher/  # FAB + modal de busca + fluxo de impressão (compõe useBluetoothPrinter + useScryfallSearch)
       PrinterPicker/        # modal de scan/seleção de impressora Bluetooth
       TokenCarousel/        # carrossel de resultados do Scryfall
+      ScryfallImage/        # <Image> do Scryfall: baixa via fetch com headers e exibe como data URI (nativo)
 
   screens/
     GameScreen/         # única screen; orquestra hooks + Context
@@ -39,6 +40,7 @@ src/
     useImmersiveMode.ts    # Android: esconde barra de navegação (reaplica ao voltar pro app)
     useResponsive.ts       # breakpoint via useWindowDimensions (único ponto de leitura de dimensões)
     useScryfallSearch.ts   # estado da busca de token: voz, texto, resultados, conversão + envio (recebe sendToPrinter)
+    useScryfallImageUri.ts # URI exibível de imagem do Scryfall (data URI no nativo, URL direta no web)
     useBluetoothPrinter.ts # BLE: permissões, scan, conexão, descoberta de characteristic, envio em chunks
 
   context/
@@ -67,6 +69,8 @@ src/
     imageProcessing.ts        # convertCardForPrint — resize + dithering Floyd-Steinberg + ESC/POS
     base64.ts                  # toBase64 (usado por png.ts e useBluetoothPrinter)
     chunkBytes.ts               # chunkBytes — fatia Uint8Array em pedaços de tamanho fixo (puro)
+    carouselScroll.ts           # calculateCenteredScrollOffset — offset pra centralizar o item selecionado (limitado às pontas)
+    scryfallImage.ts            # fetchImageDataUri — baixa imagem com headers do Scryfall e cacheia
     lifeFont.ts                 # calculateLifeFontSize — fonte da vida que cabe na caixa (largura x altura)
     png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas
 ```

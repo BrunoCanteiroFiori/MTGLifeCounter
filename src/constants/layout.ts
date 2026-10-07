@@ -17,3 +17,7 @@ export const PLAYER_COLUMN_LAYOUT: Record<number, number[][]> = {
 export const TOKEN_LANDSCAPE_RESERVED_HEIGHT = 140;
 export const TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO = 0.5;
 export const CARD_ASPECT_RATIO = 63 / 88;
+
+/** Miniatura do carrossel de tokens e espaço entre elas (usados também pra centralizar a selecionada). */
+export const THUMB_WIDTH = 52;
+export const THUMB_GAP = 6;
