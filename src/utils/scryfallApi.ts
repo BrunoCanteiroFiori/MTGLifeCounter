@@ -21,6 +21,11 @@ export const SCRYFALL_IMAGE_HEADERS: Record<string, string> = isWeb
   ? {}
   : { "User-Agent": NATIVE_USER_AGENT, Accept: "image/*,*/*;q=0.8" };
 
+/** Source de <Image> pra imagem do Scryfall; headers só no nativo (no web forçariam fetch/CORS). */
+export function scryfallImageSource(uri: string): { uri: string; headers?: Record<string, string> } {
+  return isWeb ? { uri } : { uri, headers: SCRYFALL_IMAGE_HEADERS };
+}
+
 export function extractImageUrl(card: ScryfallCard): string | null {
   if (card.image_uris?.normal) return card.image_uris.normal;
   if (card.card_faces?.[0]?.image_uris?.normal) return card.card_faces[0].image_uris.normal;
