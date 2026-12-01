@@ -42,6 +42,10 @@ app/index.tsx → GameScreen
 
 A configuração (nº jogadores, vida inicial, iniciais) fica no modal `NewGameModal`, que abre ao iniciar o app e no botão "Novo jogo", sobre a própria `GameScreen` (não é uma rota separada, como a regra 5 do `CLAUDE.md` previa).
 
+## Distribuição
+
+O alvo é a **web como PWA**: `npm run build:web` gera `dist/` pra subir em qualquer servidor estático com HTTPS; o usuário instala pelo navegador (botão "📲 Instalar" no Android/PC, "Adicionar à Tela de Início" no iPhone) e o app se atualiza sozinho a cada deploy (service worker). Não usa mais Expo Go nem development build (`expo-dev-client` removido). Detalhes em [deploy-web.md](deploy-web.md).
+
 ## Limites conhecidos
 
 - Sem rede persistente exceto chamadas pontuais (Scryfall search, MyMemory translate) — falha de rede degrada graciosamente (retorna vazio/texto original), não quebra o app.

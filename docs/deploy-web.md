@@ -1,0 +1,61 @@
+# Publicar a versão web (PWA)
+
+O app roda como site e pode ser instalado no celular como app (PWA). Toda vez que um build novo é publicado, o app instalado se atualiza sozinho.
+
+## Gerar o build
+
+```powershell
+npm run build:web
+```
+
+Gera a pasta `dist/` (estática: HTML, JS, imagens, `manifest.webmanifest`, `sw.js`, `version.json`). O script [build-web.mjs](../scripts/build-web.mjs) roda `expo export -p web` e depois:
+
+- gera `dist/sw.js` a partir de [web/sw.template.js](../web/sw.template.js), com a lista de arquivos do build e uma **versão** (hash do conteúdo);
+- grava a versão em `<meta name="app-version">` no `index.html` e em `version.json`.
+
+A versão só muda quando algo mudou de verdade, e é a mudança do `sw.js` que faz o navegador baixar a atualização.
+
+Testar localmente: `npm run serve:web` e abrir http://localhost:8080 (o service worker funciona em `localhost` sem HTTPS).
+
+## Subir no servidor
+
+Copie o **conteúdo** de `dist/` para a raiz do site. Requisitos:
+
+1. **HTTPS** obrigatório (service worker, instalação e Web Bluetooth só funcionam com HTTPS, exceto em `localhost`).
+2. **Sem cache** em `index.html`, `sw.js` e `version.json` (`Cache-Control: no-cache`). Os arquivos de `/_expo/` e `/assets/` têm hash no nome e podem ter cache longo (`max-age=31536000, immutable`).
+3. Servir `.webmanifest` como `application/manifest+json`.
+4. Qualquer rota desconhecida devolve `index.html` (app de uma página).
+
+Exemplo nginx:
+
+```nginx
+server {
+  listen 443 ssl;
+  server_name seu-dominio.com;
+  root /var/www/mtg-life-counter;
+
+  types { application/manifest+json webmanifest; }
+
+  location = /index.html   { add_header Cache-Control "no-cache"; }
+  location = /sw.js        { add_header Cache-Control "no-cache"; }
+  location = /version.json { add_header Cache-Control "no-cache"; }
+  location /_expo/  { add_header Cache-Control "public, max-age=31536000, immutable"; }
+  location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
+  location / { try_files $uri /index.html; }
+}
+```
+
+Para atualizar: rode `npm run build:web` de novo e substitua os arquivos no servidor.
+
+## Instalar no celular
+
+- **Android (Chrome/Edge)** e **PC (Chrome/Edge)**: aparece o botão "📲 Instalar" no topo do app (ou o menu do navegador > Instalar app).
+- **iPhone (Safari)**: Compartilhar > Adicionar à Tela de Início (o iOS não permite botão próprio de instalação).
+
+O app instalado abre em tela cheia, com ícone próprio, e funciona offline depois da primeira abertura (busca de token e tradução precisam de internet).
+
+## Como a atualização automática funciona
+
+- Ao abrir o app, a página vem da rede primeiro (até 3s; sem rede, usa o cache), então já abre na versão mais nova.
+- Com o app aberto, ele procura versão nova ao voltar pro app e a cada 30 minutos ([serviceWorker.ts](../src/utils/serviceWorker.ts)). O service worker novo baixa tudo e assume sozinho.
+- Se não há nada a perder (sem partida em andamento, sem iniciais digitadas e sem a tela de novo jogo aberta), a página recarrega sozinha. Se tem partida rolando, aparece o botão "⟳ Atualizar" no topo: a partida não é salva, então recarregar no meio apagaria o jogo. A versão nova abre de qualquer forma na próxima vez que o app for aberto.

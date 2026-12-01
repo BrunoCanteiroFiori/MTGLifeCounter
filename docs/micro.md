@@ -7,6 +7,10 @@ app/
   _layout.tsx         # GestureHandlerRootView > SafeAreaProvider > GameProvider > Stack (1 rota)
   index.tsx            # renderiza GameScreen
 
+public/              # manifest.webmanifest, ícones e index.html (template do Expo pro web, com as meta tags de PWA)
+web/sw.template.js   # service worker; o build preenche versão e lista de arquivos
+scripts/             # build-web.mjs (expo export + sw.js) e serve-web.mjs (teste local de dist/)
+
 src/
   components/
     common/             # UI genérica, sem domínio MTG
@@ -38,6 +42,8 @@ src/
     GameScreen/         # única screen; orquestra hooks + Context
 
   hooks/
+    useAppUpdate.ts        # web: registra o service worker e recarrega quando sai versão nova (se não houver partida)
+    useInstallPrompt.ts    # web: botão "Instalar app" (beforeinstallprompt)
     useGameConfig.ts       # config global (jogadores, vida inicial, 1º jogador, reset)
     usePlayerActions.ts    # mutações por jogador (vida, cor, dano cmd, veneno, mana, contadores)
     useTurn.ts             # jogador ativo, turno, avançar turno
@@ -72,6 +78,7 @@ src/
     mtgDictionary.ts        # dicionário PT->termos Scryfall (números, keywords, tipos de criatura)
 
   utils/
+    serviceWorker.ts            # registro do service worker e checagem de versão nova (só no build web de produção)
     players.ts             # createPlayer(s), normalizeInitials, pickRandomPlayerId, getSeatOrder, getSeatRotations, toPanelAxes (puro)
     formatTime.ts           # formatMinutesSeconds
     scryfallApi.ts           # searchCardSmart, extractImageUrl/ThumbnailUrl (chama API Scryfall)

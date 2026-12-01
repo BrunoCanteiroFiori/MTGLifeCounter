@@ -10,7 +10,9 @@ import { CardSearchLauncher } from "@/components/search/CardSearchLauncher";
 import { useGameContext } from "@/context/GameContext";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { useFirstPlayerSpin } from "@/hooks/useFirstPlayerSpin";
+import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useGameConfig } from "@/hooks/useGameConfig";
+import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
@@ -43,6 +45,11 @@ export function GameScreen() {
     color: player.color,
   }));
 
+  // versão nova do app web só recarrega sozinha se nada se perder: sem partida, sem iniciais digitadas e sem a tela de novo jogo aberta
+  const hasCustomInitials = seats.some((seat) => seat.initials !== "");
+  const { updateReady, applyUpdate } = useAppUpdate(!newGameOpen && !hasCustomInitials && !isGameInProgress(state));
+  const { canInstall, install } = useInstallPrompt();
+
   return (
     <View
       style={[
@@ -56,6 +63,8 @@ export function GameScreen() {
         </Text>
 
         <View style={styles.headerButtons}>
+          {updateReady ? <Button variant="secondary" label="⟳ Atualizar" onPress={applyUpdate} /> : null}
+          {canInstall ? <Button variant="secondary" label="📲 Instalar" onPress={install} /> : null}
           <Button
             variant="secondary"
             label={isSpinning ? "Sorteando..." : "🎲 Sortear 1º"}

@@ -117,7 +117,7 @@ export function useBluetoothPrinter() {
         const { BleManager: Manager } = require("react-native-ble-plx") as typeof import("react-native-ble-plx");
         managerRef.current = new Manager();
       } catch {
-        throw new Error("Módulo Bluetooth indisponível. O Expo Go não inclui; use um development build ou o APK.");
+        throw new Error("Bluetooth indisponível neste aparelho. No navegador, use Chrome ou Edge (Android ou PC) com o site em HTTPS.");
       }
     }
     return managerRef.current;

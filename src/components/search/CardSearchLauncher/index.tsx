@@ -168,7 +168,7 @@ export function CardSearchLauncher() {
 
             <Text style={styles.hint}>
               {!isSpeechAvailable
-                ? "Voz indisponível neste ambiente (Expo Go/Web) — digite o nome da carta"
+                ? "Voz indisponível neste navegador — digite o nome da carta"
                 : isListening
                   ? "Ouvindo... fale o nome da carta"
                   : "Digite ou fale o nome da carta"}
