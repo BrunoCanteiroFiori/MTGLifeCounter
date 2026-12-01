@@ -29,3 +29,6 @@ export const PANEL_SWIPE_SLOP = 12;
 /** Miniatura do carrossel de tokens e espaço entre elas (usados também pra centralizar a selecionada). */
 export const THUMB_WIDTH = 52;
 export const THUMB_GAP = 6;
+
+/** Botão de busca no centro da mesa (já com o anel). */
+export const SEARCH_FAB_SIZE = 60;

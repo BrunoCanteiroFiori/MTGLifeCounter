@@ -1,28 +1,48 @@
-import { Platform, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
+import { SEARCH_FAB_SIZE } from "@/constants/layout";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 export const styles = StyleSheet.create({
+  // botão no centro da mesa: o anel na cor do fundo "recorta" o encontro dos painéis; lupa desenhada com Views
   fab: {
-    width: 64,
-    height: 64,
+    width: SEARCH_FAB_SIZE,
+    height: SEARCH_FAB_SIZE,
     borderRadius: radius.full,
+    borderWidth: 4,
+    borderColor: colors.background,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    ...Platform.select({
-      web: { boxShadow: "0 4px 12px rgba(0,0,0,0.4)" },
-      default: {
-        shadowColor: "#000",
-        shadowOpacity: 0.4,
-        shadowRadius: 8,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 6,
-      },
-    }),
+    boxShadow: "0 0 0 2px rgba(139, 92, 246, 0.35), 0 6px 16px rgba(0, 0, 0, 0.5)",
   },
-  fabIcon: {
-    fontSize: fontSize.xxl,
+  fabPressed: {
+    transform: [{ scale: 0.92 }],
+    backgroundColor: colors.primaryPressed,
+  },
+  searchIcon: {
+    width: 26,
+    height: 26,
+  },
+  searchLens: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: 19,
+    height: 19,
+    borderRadius: radius.full,
+    borderWidth: 3,
+    borderColor: colors.text,
+  },
+  searchHandle: {
+    position: "absolute",
+    right: 0,
+    bottom: 4,
+    width: 11,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.text,
+    transform: [{ rotate: "45deg" }],
   },
   modalBackdrop: {
     flex: 1,

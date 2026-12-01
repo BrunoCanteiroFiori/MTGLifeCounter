@@ -67,8 +67,14 @@ export const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.sm,
   },
+  headerCompact: {
+    justifyContent: "center",
+    paddingHorizontal: spacing.xs,
+  },
   headerSide: {
-    width: 28,
+    width: 36,
+  },
+  headerSideEnd: {
     alignItems: "flex-end",
   },
   extrasHint: {

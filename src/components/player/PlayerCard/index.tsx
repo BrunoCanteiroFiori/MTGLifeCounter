@@ -86,27 +86,32 @@ export function PlayerCard({
           </View>
 
           <View style={[styles.page, { width: swipe.width }]}>
-            <View style={styles.header}>
-              {isCompact ? (
-                <View style={styles.headerSide} />
-              ) : (
-                <Pressable
-                  style={styles.extrasHint}
-                  onPress={swipe.showExtras}
-                  hitSlop={8}
-                  accessibilityLabel="Abrir contadores e dano de comandante"
-                >
-                  <Text style={styles.extrasHintText}>⚔ ›</Text>
-                </Pressable>
+            {/* iniciais no centro; o botão de busca fica sempre num canto entre painéis (getSearchFabLeft) */}
+            <View style={[styles.header, isCompact && styles.headerCompact]}>
+              {isCompact ? null : (
+                <View style={styles.headerSide}>
+                  <Pressable
+                    style={styles.extrasHint}
+                    onPress={swipe.showExtras}
+                    hitSlop={8}
+                    accessibilityLabel="Abrir contadores e dano de comandante"
+                  >
+                    <Text style={styles.extrasHintText}>⚔ ›</Text>
+                  </Pressable>
+                </View>
               )}
               <View style={styles.initialsBadge}>
                 <Text style={styles.initials} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
                   {player.name}
                 </Text>
               </View>
-              <View style={styles.headerSide}>
-                {isFirstPlayer ? <Text style={styles.firstPlayerBadge}>👑</Text> : null}
-              </View>
+              {isCompact ? (
+                isFirstPlayer ? <Text style={styles.firstPlayerBadge}>👑</Text> : null
+              ) : (
+                <View style={[styles.headerSide, styles.headerSideEnd]}>
+                  {isFirstPlayer ? <Text style={styles.firstPlayerBadge}>👑</Text> : null}
+                </View>
+              )}
             </View>
 
             {isActiveTurn ? (

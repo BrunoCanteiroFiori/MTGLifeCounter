@@ -10,12 +10,24 @@ import { styles } from "./styles";
 import { NewGameModalProps } from "./types";
 
 /** Tela de novo jogo: nº de jogadores, vida inicial e as iniciais de cada assento. */
-export function NewGameModal({ playerCount, initialLife, seats, onConfirm, onCancel }: NewGameModalProps) {
+export function NewGameModal({
+  playerCount,
+  initialLife,
+  seats,
+  gameInProgress,
+  onConfirm,
+  onCancel,
+}: NewGameModalProps) {
+  // com partida rolando, "Começar" pede uma segunda confirmação antes de zerar tudo
+  const [confirming, setConfirming] = useState(false);
   const [count, setCount] = useState(playerCount);
   const [life, setLife] = useState(initialLife);
   const [initials, setInitials] = useState<string[]>(() =>
     Array.from({ length: MAX_PLAYERS }, (_, index) => seats[index]?.initials ?? "")
   );
+
+  const start = () => onConfirm(count, life, initials.slice(0, count));
+  const handleStart = () => (gameInProgress && !confirming ? setConfirming(true) : start());
 
   const setSeatInitials = (index: number, text: string) =>
     setInitials((current) => current.map((value, i) => (i === index ? text.toUpperCase() : value)));
@@ -74,10 +86,23 @@ export function NewGameModal({ playerCount, initialLife, seats, onConfirm, onCan
               })}
             </View>
 
-            <View style={styles.buttons}>
-              <Button variant="ghost" label="Cancelar" onPress={onCancel} />
-              <Button label="Começar" onPress={() => onConfirm(count, life, initials.slice(0, count))} />
-            </View>
+            {confirming ? (
+              <View style={styles.confirmBox}>
+                <Text style={styles.confirmTitle}>Tem um jogo rolando</Text>
+                <Text style={styles.confirmText}>
+                  Começar um novo jogo zera a vida, o dano de comandante, os contadores e o turno de todo mundo.
+                </Text>
+                <View style={styles.buttons}>
+                  <Button variant="ghost" label="Voltar" onPress={() => setConfirming(false)} />
+                  <Button variant="danger" label="Sim, novo jogo" onPress={start} />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.buttons}>
+                <Button variant="ghost" label="Cancelar" onPress={onCancel} />
+                <Button label="Começar" onPress={handleStart} />
+              </View>
+            )}
           </ScrollView>
         </Pressable>
       </Pressable>

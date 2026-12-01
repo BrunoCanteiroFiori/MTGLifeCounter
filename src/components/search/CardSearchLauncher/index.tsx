@@ -128,8 +128,17 @@ export function CardSearchLauncher() {
 
   return (
     <>
-      <Pressable style={styles.fab} onPress={() => setModalOpen(true)}>
-        <Text style={styles.fabIcon}>🔍</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Buscar token"
+        hitSlop={6}
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        onPress={() => setModalOpen(true)}
+      >
+        <View style={styles.searchIcon} pointerEvents="none">
+          <View style={styles.searchLens} />
+          <View style={styles.searchHandle} />
+        </View>
       </Pressable>
 
       <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>

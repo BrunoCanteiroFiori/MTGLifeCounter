@@ -83,6 +83,7 @@ src/
     chunkBytes.ts               # chunkBytes — fatia Uint8Array em pedaços de tamanho fixo (puro)
     carouselScroll.ts           # calculateCenteredScrollOffset — offset pra centralizar o item selecionado (limitado às pontas)
     scryfallImage.ts            # downloadImageToCache / clearImageCache — pasta temporária `scryfall-images` no cache do app (expo-file-system)
+    gameProgress.ts             # isGameInProgress — partida em andamento (pede confirmação antes de novo jogo)
     lifeFont.ts                 # calculateLifeFontSize — fonte da vida que cabe na caixa (largura x altura)
     png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas
 ```

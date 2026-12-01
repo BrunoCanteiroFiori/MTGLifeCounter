@@ -1,18 +1,16 @@
 import React from "react";
 import { View } from "react-native";
 
-import { useElementSize } from "@/hooks/useElementSize";
 import { styles } from "./styles";
 import { RotatedViewProps } from "./types";
 
 /**
  * Gira o conteúdo para ficar de frente pra quem está sentado daquele lado.
  * Em 90°/270° o conteúdo é montado com largura e altura trocadas e girado no centro,
- * assim ocupa exatamente a área da célula depois de girar (remedido ao girar a tela).
+ * assim ocupa exatamente a área da célula depois de girar. O tamanho vem pronto de fora
+ * (calculado a partir da grade) porque medir a própria célula no web falhava ao remontar.
  */
-export function RotatedView({ rotation, children }: RotatedViewProps) {
-  const { ref, size: box, onLayout } = useElementSize();
-
+export function RotatedView({ rotation, size, children }: RotatedViewProps) {
   if (rotation === 0) return <View style={styles.container}>{children}</View>;
 
   if (rotation === 180) {
@@ -24,16 +22,16 @@ export function RotatedView({ rotation, children }: RotatedViewProps) {
   }
 
   return (
-    <View ref={ref} style={styles.container} onLayout={onLayout}>
-      {box ? (
+    <View style={styles.container}>
+      {size ? (
         <View
           style={[
             styles.rotated,
             {
-              width: box.height,
-              height: box.width,
-              left: (box.width - box.height) / 2,
-              top: (box.height - box.width) / 2,
+              width: size.height,
+              height: size.width,
+              left: (size.width - size.height) / 2,
+              top: (size.height - size.width) / 2,
               transform: [{ rotate: `${rotation}deg` }],
             },
           ]}

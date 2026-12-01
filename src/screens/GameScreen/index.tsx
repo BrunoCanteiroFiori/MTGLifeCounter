@@ -14,7 +14,8 @@ import { useGameConfig } from "@/hooks/useGameConfig";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
-import { defaultInitials, getClockwiseOpponents, isEliminated } from "@/utils/players";
+import { isGameInProgress } from "@/utils/gameProgress";
+import { defaultInitials, getClockwiseOpponents, getSearchFabLeft, isEliminated } from "@/utils/players";
 import { styles } from "./styles";
 
 export function GameScreen() {
@@ -97,7 +98,12 @@ export function GameScreen() {
           )}
         />
 
-        <View style={[styles.fabCenter, { pointerEvents: "box-none" }]}>
+        <View
+          style={[
+            styles.fabCenter,
+            { left: `${getSearchFabLeft(state.players.length) * 100}%`, pointerEvents: "box-none" },
+          ]}
+        >
           <CardSearchLauncher />
         </View>
       </View>
@@ -107,6 +113,7 @@ export function GameScreen() {
           playerCount={config.playerCount}
           initialLife={config.initialLife}
           seats={seats}
+          gameInProgress={isGameInProgress(state)}
           onCancel={() => setNewGameOpen(false)}
           onConfirm={(playerCount, initialLife, initials) => {
             startNewGame(playerCount, initialLife, initials);

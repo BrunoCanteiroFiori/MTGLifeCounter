@@ -153,3 +153,14 @@ export function toPanelAxes(dx: number, dy: number, rotation: SeatRotation): { x
   const sin = Math.round(Math.sin(radians));
   return { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
 }
+
+/**
+ * Posição horizontal (fração da largura da grade) do botão de busca: sempre no encontro de colunas,
+ * onde só ficam cantos de painéis, longe das iniciais (que ficam no centro de cada painel).
+ * Em linhas é o meio; em colunas, a divisa depois da metade das colunas (ex.: 5 jogadores = 2/3).
+ */
+export function getSearchFabLeft(playerCount: number): number {
+  const columns = PLAYER_COLUMN_LAYOUT[playerCount];
+  if (!columns) return 0.5;
+  return Math.ceil(columns.length / 2) / columns.length;
+}

@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 
+import { SEARCH_FAB_SIZE } from "@/constants/layout";
 import { colors, fontSize, spacing } from "@/constants/theme";
 
 export const styles = StyleSheet.create({
@@ -39,7 +40,7 @@ export const styles = StyleSheet.create({
     position: "absolute",
     top: "50%",
     left: "50%",
-    marginLeft: -32,
-    marginTop: -32,
+    marginLeft: -SEARCH_FAB_SIZE / 2,
+    marginTop: -SEARCH_FAB_SIZE / 2,
   },
 });

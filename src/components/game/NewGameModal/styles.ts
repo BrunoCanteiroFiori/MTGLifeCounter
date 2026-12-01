@@ -82,6 +82,23 @@ export const styles = StyleSheet.create({
     letterSpacing: 2,
     paddingVertical: spacing.xs,
   },
+  confirmBox: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: "rgba(239, 68, 68, 0.12)",
+  },
+  confirmTitle: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "800",
+  },
+  confirmText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+  },
   buttons: {
     flexDirection: "row",
     justifyContent: "flex-end",
