@@ -44,7 +44,7 @@ A configuração (nº jogadores, vida inicial, iniciais) fica no modal `NewGameM
 
 ## Distribuição
 
-O alvo é a **web como PWA**: `npm run build:web` gera `dist/` pra subir em qualquer servidor estático com HTTPS; o usuário instala pelo navegador (botão "📲 Instalar" no Android/PC, "Adicionar à Tela de Início" no iPhone) e o app se atualiza sozinho a cada deploy (service worker). Não usa mais Expo Go nem development build (`expo-dev-client` removido). Detalhes em [deploy-web.md](deploy-web.md).
+O alvo é a **web como PWA**: `npm run build:web` gera `dist/` pra subir em qualquer servidor estático com HTTPS; o usuário instala pelo navegador (ícone de instalar da barra de endereço ou menu do Chrome/Edge no Android/PC, "Adicionar à Tela de Início" no iPhone) e o app se atualiza sozinho a cada deploy (service worker). Não usa mais Expo Go nem development build (`expo-dev-client` removido). Detalhes em [deploy-web.md](deploy-web.md).
 
 ## Limites conhecidos
 

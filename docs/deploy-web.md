@@ -49,7 +49,7 @@ Para atualizar: rode `npm run build:web` de novo e substitua os arquivos no serv
 
 ## Instalar no celular
 
-- **Android (Chrome/Edge)** e **PC (Chrome/Edge)**: aparece o botão "📲 Instalar" no topo do app (ou o menu do navegador > Instalar app).
+- **Android (Chrome/Edge)** e **PC (Chrome/Edge)**: pelo próprio navegador, no ícone de instalar da barra de endereço (PC) ou no menu > Instalar app / Adicionar à tela inicial (Android). O app não tem botão próprio de instalação, de propósito.
 - **iPhone (Safari)**: Compartilhar > Adicionar à Tela de Início (o iOS não permite botão próprio de instalação).
 
 O app instalado abre em tela cheia, com ícone próprio, e funciona offline depois da primeira abertura (busca de token e tradução precisam de internet).

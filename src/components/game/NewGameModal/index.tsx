@@ -4,7 +4,8 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-nativ
 import { Button } from "@/components/common/Button";
 import { Stepper } from "@/components/common/Stepper";
 import { INITIAL_LIFE_STEP, INITIALS_MAX_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "@/constants/defaults";
-import { colors } from "@/constants/theme";
+import { colors, spacing } from "@/constants/theme";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { colorForIndex, defaultInitials } from "@/utils/players";
 import { styles } from "./styles";
 import { NewGameModalProps } from "./types";
@@ -20,6 +21,7 @@ export function NewGameModal({
 }: NewGameModalProps) {
   // com partida rolando, "Começar" pede uma segunda confirmação antes de zerar tudo
   const [confirming, setConfirming] = useState(false);
+  const keyboardInset = useKeyboardInset();
   const [count, setCount] = useState(playerCount);
   const [life, setLife] = useState(initialLife);
   const [initials, setInitials] = useState<string[]>(() =>
@@ -34,7 +36,7 @@ export function NewGameModal({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={styles.backdrop} onPress={onCancel}>
+      <Pressable style={[styles.backdrop, { paddingBottom: spacing.lg + keyboardInset }]} onPress={onCancel}>
         <Pressable style={styles.card} onPress={(event) => event.stopPropagation()}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View>

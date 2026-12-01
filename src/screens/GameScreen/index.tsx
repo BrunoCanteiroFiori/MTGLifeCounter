@@ -12,7 +12,6 @@ import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { useFirstPlayerSpin } from "@/hooks/useFirstPlayerSpin";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useGameConfig } from "@/hooks/useGameConfig";
-import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
@@ -47,8 +46,8 @@ export function GameScreen() {
 
   // versão nova do app web só recarrega sozinha se nada se perder: sem partida, sem iniciais digitadas e sem a tela de novo jogo aberta
   const hasCustomInitials = seats.some((seat) => seat.initials !== "");
-  const { updateReady, applyUpdate } = useAppUpdate(!newGameOpen && !hasCustomInitials && !isGameInProgress(state));
-  const { canInstall, install } = useInstallPrompt();
+  const gameInProgress = isGameInProgress(state);
+  const { updateReady, applyUpdate } = useAppUpdate(!newGameOpen && !hasCustomInitials && !gameInProgress);
 
   return (
     <View
@@ -64,11 +63,11 @@ export function GameScreen() {
 
         <View style={styles.headerButtons}>
           {updateReady ? <Button variant="secondary" label="⟳ Atualizar" onPress={applyUpdate} /> : null}
-          {canInstall ? <Button variant="secondary" label="📲 Instalar" onPress={install} /> : null}
           <Button
             variant="secondary"
             label={isSpinning ? "Sorteando..." : "🎲 Sortear 1º"}
-            disabled={isSpinning}
+            // sortear só antes de começar: com partida rolando (vida mexida, turno já sorteado...) fica travado
+            disabled={isSpinning || gameInProgress}
             onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
           />
           <Button variant="primary" label="Novo jogo" onPress={() => setNewGameOpen(true)} />
@@ -122,7 +121,7 @@ export function GameScreen() {
           playerCount={config.playerCount}
           initialLife={config.initialLife}
           seats={seats}
-          gameInProgress={isGameInProgress(state)}
+          gameInProgress={gameInProgress}
           onCancel={() => setNewGameOpen(false)}
           onConfirm={(playerCount, initialLife, initials) => {
             startNewGame(playerCount, initialLife, initials);

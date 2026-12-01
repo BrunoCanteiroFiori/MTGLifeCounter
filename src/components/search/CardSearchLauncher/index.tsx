@@ -12,6 +12,8 @@ import {
   TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO,
 } from "@/constants/layout";
 import { PRINTER_WIDTHS } from "@/constants/printer";
+import { spacing } from "@/constants/theme";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useResponsive } from "@/hooks/useResponsive";
 import { useBluetoothPrinter } from "@/hooks/useBluetoothPrinter";
 import { useScryfallSearch } from "@/hooks/useScryfallSearch";
@@ -28,6 +30,8 @@ export function CardSearchLauncher() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const printer = useBluetoothPrinter();
   const { height, isLandscape } = useResponsive();
+  // teclado aberto: o modal de busca sobe e encolhe pra caber na área visível acima dele
+  const keyboardInset = useKeyboardInset();
   const imageMaxHeight = isLandscape
     ? height - TOKEN_LANDSCAPE_RESERVED_HEIGHT
     : height * TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO;
@@ -142,7 +146,10 @@ export function CardSearchLauncher() {
       </Pressable>
 
       <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setModalOpen(false)}>
+        <Pressable
+          style={[styles.modalBackdrop, { paddingBottom: spacing.xl + keyboardInset }]}
+          onPress={() => setModalOpen(false)}
+        >
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.modalTitle}>Buscar carta</Text>
 

@@ -43,7 +43,7 @@ src/
 
   hooks/
     useAppUpdate.ts        # web: registra o service worker e recarrega quando sai versão nova (se não houver partida)
-    useInstallPrompt.ts    # web: botão "Instalar app" (beforeinstallprompt)
+    useKeyboardInset.ts    # altura coberta pelo teclado virtual (visualViewport no web), pra subir modais
     useGameConfig.ts       # config global (jogadores, vida inicial, 1º jogador, reset)
     usePlayerActions.ts    # mutações por jogador (vida, cor, dano cmd, veneno, mana, contadores)
     useTurn.ts             # jogador ativo, turno, avançar turno
