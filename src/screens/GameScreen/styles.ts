@@ -12,19 +12,19 @@ export const styles = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+    gap: spacing.sm,
   },
   title: {
     color: colors.text,
-    fontWeight: "700",
+    fontWeight: "900",
     fontSize: fontSize.lg,
+    letterSpacing: 1,
   },
-  configRow: {
-    flexDirection: "row",
-    gap: spacing.lg,
+  titleAccent: {
+    color: colors.accent,
   },
   headerButtons: {
     flexDirection: "row",
@@ -33,6 +33,7 @@ export const styles = StyleSheet.create({
   gridWrapper: {
     flex: 1,
     position: "relative",
+    padding: spacing.xs,
   },
   fabCenter: {
     position: "absolute",

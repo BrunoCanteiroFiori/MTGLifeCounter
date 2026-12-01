@@ -1,29 +1,20 @@
 import { BlurView } from "expo-blur";
-import React, { useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import React, { useState } from "react";
+import { Animated, LayoutChangeEvent, Modal, Pressable, ScrollView, Text, View } from "react-native";
 
-import { PopperMenu } from "@/components/common/PopperMenu";
-import { CommanderDamageTracker } from "@/components/player/CommanderDamageTracker";
 import { ColorSwatchPicker } from "@/components/player/ColorSwatchPicker";
 import { CounterTracker } from "@/components/player/CounterTracker";
 import { LifeCounter } from "@/components/player/LifeCounter";
 import { ManaTracker } from "@/components/player/ManaTracker";
-import { formatMinutesSeconds } from "@/utils/formatTime";
-import { PopperRect } from "@/utils/popperPosition";
-import { styles } from "./styles";
+import { PlayerExtras } from "@/components/player/PlayerExtras";
+import { PlayerExtrasModal } from "@/components/player/PlayerExtras/types";
+import { TurnButton } from "@/components/player/TurnButton";
+import { usePanelSwipe } from "@/hooks/usePanelSwipe";
+import { useResponsive } from "@/hooks/useResponsive";
+import { modalCardSize, styles } from "./styles";
 import { PlayerCardProps } from "./types";
 
-type ModalKind = "commander" | "counters" | "mana" | "color" | null;
-
-const MENU_ITEMS: { key: Exclude<ModalKind, null>; label: string; icon: string }[] = [
-  { key: "commander", label: "Dano de comandante", icon: "⚔️" },
-  { key: "counters", label: "Contadores", icon: "☠️" },
-  { key: "mana", label: "Mana", icon: "💧" },
-  { key: "color", label: "Cor do jogador", icon: "🎨" },
-];
-
-const MODAL_TITLES: Record<Exclude<ModalKind, null>, string> = {
-  commander: "Dano de comandante",
+const MODAL_TITLES: Record<PlayerExtrasModal, string> = {
   counters: "Contadores",
   mana: "Mana",
   color: "Cor do jogador",
@@ -32,6 +23,7 @@ const MODAL_TITLES: Record<Exclude<ModalKind, null>, string> = {
 export function PlayerCard({
   player,
   opponents,
+  rotation,
   isFirstPlayer,
   isSpinHighlight,
   isActiveTurn,
@@ -40,7 +32,6 @@ export function PlayerCard({
   turnSeconds,
   onAdvanceTurn,
   onAdjustLife,
-  onRenamePlayer,
   onSetColor,
   onAdjustCommanderDamage,
   onAdjustPoison,
@@ -50,22 +41,14 @@ export function PlayerCard({
   onAdjustCounter,
   onRemoveCounter,
 }: PlayerCardProps) {
-  const [openModal, setOpenModal] = useState<ModalKind>(null);
-  const [menuAnchor, setMenuAnchor] = useState<PopperRect | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButtonRef = useRef<View>(null);
+  const [openModal, setOpenModal] = useState<PlayerExtrasModal | null>(null);
+  const swipe = usePanelSwipe(rotation);
+  const screen = useResponsive();
+  const modalSize = modalCardSize(screen.width, screen.height, rotation);
 
-  const handleOpenMenu = () => {
-    menuButtonRef.current?.measureInWindow((x, y, width, height) => {
-      setMenuAnchor({ x, y, width, height });
-      setMenuOpen(true);
-    });
-  };
+  const maxCommanderDamage = Math.max(0, ...opponents.map((opponent) => opponent.damage));
 
-  const handleSelectMenuItem = (key: Exclude<ModalKind, null>) => {
-    setMenuOpen(false);
-    setOpenModal(key);
-  };
+  const handleLayout = (event: LayoutChangeEvent) => swipe.setWidth(event.nativeEvent.layout.width);
 
   return (
     <View
@@ -75,30 +58,63 @@ export function PlayerCard({
         isActiveTurn && styles.cardActiveTurn,
         isEliminated && styles.cardEliminated,
       ]}
+      onLayout={handleLayout}
     >
-      <View style={styles.scrim}>
-        <View style={styles.header}>
-          <TextInput style={styles.nameInput} value={player.name} onChangeText={onRenamePlayer} />
-          {isFirstPlayer ? <Text style={styles.firstPlayerBadge}>👑</Text> : null}
-          <Pressable ref={menuButtonRef} style={styles.menuBtn} onPress={handleOpenMenu} hitSlop={8}>
-            <Text style={styles.menuIcon}>⋯</Text>
-          </Pressable>
-        </View>
+      <View style={styles.scrim} {...swipe.panHandlers}>
+        <Animated.View
+          style={[styles.pager, { width: swipe.width * 2, transform: [{ translateX: swipe.translateX }] }]}
+        >
+          <View style={[styles.page, { width: swipe.width }]}>
+            <PlayerExtras
+              poison={player.poison}
+              customCounters={player.customCounters}
+              opponents={opponents}
+              onAdjustCommanderDamage={onAdjustCommanderDamage}
+              onAdjustPoison={onAdjustPoison}
+              onAdjustCounter={onAdjustCounter}
+              onOpenModal={setOpenModal}
+              onBack={swipe.showLife}
+            />
+          </View>
 
-        {isActiveTurn ? (
-          <Pressable style={styles.turnBanner} onPress={onAdvanceTurn}>
-            <Text style={styles.turnBannerText}>Turno: {turnNumber ?? 1}</Text>
-            <Text style={styles.turnBannerTime}>{formatMinutesSeconds(turnSeconds ?? 0)}</Text>
-          </Pressable>
-        ) : null}
+          <View style={[styles.page, { width: swipe.width }]}>
+            <View style={styles.header}>
+              <Pressable
+                style={styles.extrasHint}
+                onPress={swipe.showExtras}
+                hitSlop={8}
+                accessibilityLabel="Abrir contadores e dano de comandante"
+              >
+                <Text style={styles.extrasHintText}>⚔ ›</Text>
+              </Pressable>
+              <View style={styles.initialsBadge}>
+                <Text style={styles.initials} numberOfLines={1}>
+                  {player.name}
+                </Text>
+              </View>
+              <View style={styles.headerSide}>
+                {isFirstPlayer ? <Text style={styles.firstPlayerBadge}>👑</Text> : null}
+              </View>
+            </View>
 
-        <View style={styles.lifeArea}>
-          <LifeCounter
-            life={player.life}
-            onIncrement={onAdjustLife}
-            onDecrement={(n) => onAdjustLife(-n)}
-          />
-        </View>
+            {isActiveTurn ? (
+              <View style={styles.turnRow}>
+                <TurnButton turnNumber={turnNumber ?? 1} turnSeconds={turnSeconds ?? 0} onPress={onAdvanceTurn} />
+              </View>
+            ) : null}
+
+            <View style={styles.lifeArea}>
+              <LifeCounter life={player.life} onIncrement={onAdjustLife} onDecrement={(n) => onAdjustLife(-n)} />
+            </View>
+
+            {player.poison > 0 || maxCommanderDamage > 0 ? (
+              <View style={styles.statusRow} pointerEvents="none">
+                {player.poison > 0 ? <Text style={styles.statusBadge}>☠️ {player.poison}</Text> : null}
+                {maxCommanderDamage > 0 ? <Text style={styles.statusBadge}>⚔ {maxCommanderDamage}</Text> : null}
+              </View>
+            ) : null}
+          </View>
+        </Animated.View>
       </View>
 
       {isSpinHighlight ? (
@@ -115,28 +131,22 @@ export function PlayerCard({
         </View>
       ) : null}
 
-      <PopperMenu
-        visible={menuOpen}
-        anchor={menuAnchor}
-        items={MENU_ITEMS}
-        onSelect={handleSelectMenuItem}
-        onClose={() => setMenuOpen(false)}
-      />
-
-      <Modal
-        visible={openModal !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setOpenModal(null)}
-      >
+      <Modal visible={openModal !== null} transparent animationType="fade" onRequestClose={() => setOpenModal(null)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setOpenModal(null)}>
-          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
-            {openModal ? <Text style={styles.modalTitle}>{MODAL_TITLES[openModal]}</Text> : null}
+          <Pressable
+            style={[styles.modalCard, modalSize, { transform: [{ rotate: `${rotation}deg` }] }]}
+            onPress={(event) => event.stopPropagation()}
+          >
+            {openModal ? (
+              <View style={styles.modalHeader}>
+                <View style={[styles.modalDot, { backgroundColor: player.color }]} />
+                <Text style={styles.modalTitle}>
+                  {MODAL_TITLES[openModal]} · {player.name}
+                </Text>
+              </View>
+            ) : null}
 
             <ScrollView>
-              {openModal === "commander" && (
-                <CommanderDamageTracker opponents={opponents} onAdjust={onAdjustCommanderDamage} />
-              )}
               {openModal === "counters" && (
                 <CounterTracker
                   poison={player.poison}

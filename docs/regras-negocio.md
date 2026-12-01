@@ -4,19 +4,16 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 
 ## Configuração de partida
 
-- Jogadores: 2 a 8 (`MIN_PLAYERS`/`MAX_PLAYERS` em [defaults.ts](../src/constants/defaults.ts)). Vida inicial padrão 40, ajustável em passos de 5 (regra da UI em `GameScreen`, não do reducer — o reducer aceita qualquer valor).
-- `SET_PLAYER_COUNT`:
-  - Reduzir corta o array de jogadores do fim pra trás (`slice(0, count)`) — perde-se sempre os últimos assentos, não os selecionados.
-  - Aumentar cria jogadores novos com `createPlayer`, vida = vida inicial atual da config.
-  - Se o `firstPlayerId`/`currentTurnPlayerId` removido não existir mais na lista resultante, ambos são resetados para `null` (partida "perde" o sorteio/turno em andamento).
-- `SET_INITIAL_LIFE`: muda a config **e reseta a vida de todos os jogadores pro novo valor**, incondicionalmente — mesmo no meio de uma partida em andamento. Não afeta poison/mana/dano de comandante/contadores.
-- `RESET_GAME`: zera vida (pra `config.initialLife`), poison, mana, dano de comandante e contadores customizados de todos os jogadores; zera sorteio e turno. Não recria jogadores (mantém id/nome/cor).
+- Jogadores: 2 a 8 (`MIN_PLAYERS`/`MAX_PLAYERS` em [defaults.ts](../src/constants/defaults.ts)). Vida inicial padrão 40, ajustável em passos de `INITIAL_LIFE_STEP` (5) na tela de novo jogo (regra da UI, o reducer aceita qualquer valor).
+- **Tela de novo jogo** (`NewGameModal`): abre sozinha ao abrir o app e pelo botão "Novo jogo". Nela se escolhe nº de jogadores, vida inicial e as **iniciais** de cada assento. Cancelar não muda nada. Nº de jogadores e vida inicial só mudam por aqui (não há mais steppers no topo da tela).
+- `START_NEW_GAME` (playerCount, initialLife, initials): ajusta os assentos (`resizePlayers`: reduzir corta do fim pra trás, aumentar cria jogadores novos), aplica as iniciais e zera a partida de todos: vida = vida inicial, veneno, mana, dano de comandante e contadores customizados zerados, sorteio e turno limpos. Quem continua mantém id e cor.
 
 ## Identidade do jogador
 
 - `id`: `player-{index}-{timestamp}-{random}` — gerado uma vez na criação, nunca recalculado.
 - `color`: atribuída por índice via `colorForIndex` (`PLAYER_COLOR_PALETTE`, 8 cores, cicla com `% length` se houver mais jogadores que cores — com 8 jogadores não repete).
-- Nome e cor são editáveis livremente (`RENAME_PLAYER`, `SET_PLAYER_COLOR`), sem validação de duplicidade ou string vazia.
+- `name` guarda as **iniciais** do jogador, definidas só na tela de novo jogo (não há edição de nome no card). `normalizeInitials` ([players.ts](../src/utils/players.ts)) tira espaços, põe em maiúsculas e corta em `INITIALS_MAX_LENGTH` (3); vazio vira o padrão do assento (`J1`, `J2`...). Sem checagem de duplicidade.
+- Cor é editável livremente (`SET_PLAYER_COLOR`), pelo atalho "Cor" na página de contadores do card.
 
 ## Vida
 
@@ -28,7 +25,8 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 ## Dano de comandante
 
 - Chave: `commanderDamage[fromPlayerId]` no jogador que **recebeu** o dano — dano é por par (receptor, origem), condizente com a regra de MTG de rastrear dano de cada comandante adversário separadamente.
-- Ordem dos oponentes no modal de dano de comandante: **sentido horário a partir do jogador sentado logo depois** de quem recebe o dano, terminando no que está logo antes (`getClockwiseOpponents` em [players.ts](../src/utils/players.ts), sobre a ordem de assento de `getSeatOrder`). Ex.: com 8 jogadores, o Jogador 3 vê J4, J8, J7, J6, J5, J1, J2.
+- Dano de comandante fica na página de contadores do card (swipe, ver Painel do jogador): um bloco por oponente, na cor e com as iniciais dele; **tocar aplica +1** e o "−" do canto desfaz 1 (só aparece com dano > 0). Na página da vida, um selo "⚔ N" mostra o maior dano de comandante recebido e "☠️ N" o veneno, quando maiores que zero.
+- Ordem dos oponentes no dano de comandante: **sentido horário a partir do jogador sentado logo depois** de quem recebe o dano, terminando no que está logo antes (`getClockwiseOpponents` em [players.ts](../src/utils/players.ts), sobre a ordem de assento de `getSeatOrder`). Ex.: com 8 jogadores, o Jogador 3 vê J4, J8, J7, J6, J5, J1, J2.
 - `ADJUST_COMMANDER_DAMAGE`: incrementa o contador de dano **e desconta o mesmo delta da vida do jogador** (`life -= delta`) no mesmo dispatch — um único gesto de UI cobre as duas mutações.
 - O contador de dano em si é clampado em `>= 0` (`Math.max(0, current + delta)`), mas a vida **não é** clampada — dá pra reduzir vida abaixo de zero via dano de comandante.
 - **Eliminação**: jogador é considerado eliminado quando a vida chega a `<= 0`, **ou** o veneno chega a `LETHAL_POISON = 10`, **ou** o dano recebido de **um único** oponente atinge `LETHAL_COMMANDER_DAMAGE = 21` ([defaults.ts](../src/constants/defaults.ts)). Eliminação é derivada (`isEliminated` em [players.ts](../src/utils/players.ts)), não é um campo persistido no `Player` — recalculada a partir de `life`, `poison` e `commanderDamage` sempre que necessário. Como é derivada, subir a vida acima de 0 (ou reduzir o veneno/dano de comandante) **revive** o jogador automaticamente.
@@ -92,7 +90,7 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 
 ## Divergências em relação ao CLAUDE.md
 
-- CLAUDE.md prevê "fluxo de configuração inicial → jogo" com tela de setup separada; a implementação atual funde config e jogo numa única `GameScreen`.
+- CLAUDE.md prevê "fluxo de configuração inicial → jogo" com tela de setup separada; a implementação usa um modal de novo jogo (`NewGameModal`) sobre a própria `GameScreen`, não uma rota separada.
 - CLAUDE.md não documenta os domínios de busca/tradução/impressão de token — são adições reais do código sem contrapartida nas regras de arquitetura.
 - `useBluetoothPrinter` usa `Platform`/`PermissionsAndroid` e `require` lazy do `react-native-ble-plx` (módulo nativo ausente na Web) — hook de infraestrutura fora do padrão puro de `hooks/` do CLAUDE.md, pois encapsula I/O de hardware.
 - `@react-native-async-storage/async-storage` está instalado mas não usado — não constitui persistência (CLAUDE.md permite persistência só se pedida explicitamente).
@@ -103,7 +101,9 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 - Modal de resultado do token (`CardSearchLauncher`) em paisagem: imagem/carrossel à esquerda, opções de impressão e botões à direita (`isLandscape` de `useResponsive`); a altura da imagem é limitada (`TOKEN_LANDSCAPE_RESERVED_HEIGHT`, `TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO`) pra que os botões nunca saiam da tela. A animação de revelação também respeita a altura.
 - Carrossel de tokens (`TokenCarousel`): a miniatura selecionada tem borda `primary` de 3px (as demais ficam com opacidade reduzida) e a fileira rola pra mantê-la centralizada (`calculateCenteredScrollOffset`); nas pontas, onde não dá pra centralizar, o scroll trava no limite. A largura visível é lida com `measure()` e não `onLayout`, que não dispara dentro de `Modal` no web. Tamanhos em `THUMB_WIDTH`/`THUMB_GAP` ([layout.ts](../src/constants/layout.ts)).
 - `ScryfallImage` mostra quadrado cinza enquanto carrega e quadrado vermelho com `!` se o download ou a renderização falhar (o motivo vai pro `console.warn` com prefixo `[ScryfallImage]`).
-- Ações do jogador (`PlayerCard`): os botões de dano de comandante, contadores/veneno, mana e cor foram unificados num único botão `⋯` no cabeçalho do card, que abre um `PopperMenu` com os quatro itens; escolher um fecha o menu e abre o modal correspondente. Liberou a linha de ícones, dando mais altura pra vida em telas pequenas. O banner de turno (avançar turno) continua no card.
+- **Painel do jogador** (`PlayerCard` + `usePanelSwipe`): duas páginas lado a lado, [contadores | vida]; começa na vida. **Arrastar pra direita** revela a página de contadores (dano de comandante, veneno, contadores customizados e atalhos "＋ Contador", "Mana" e "Cor", que abrem modais); arrastar pra esquerda ou tocar em "Vida ›" volta. O botão "⚔ ›" no canto da página da vida também abre os contadores (útil no web, sem toque). O gesto só é assumido depois de `PANEL_SWIPE_SLOP` (12px) na horizontal e com movimento mais horizontal que vertical, pra não roubar toques nos botões de vida; troca de página passando de `PANEL_SWIPE_THRESHOLD` (25% da largura) ou com arrasto rápido. Substituiu o antigo menu `⋯`.
+- **Botão de turno** (`TurnButton`): no card do jogador da vez, uma pílula dourada grande "PASSAR TURNO ›" com turno e cronômetro, entre as iniciais e a vida (ocupa uma linha própria, não fica por cima dos botões de vida). Em cards estreitos o cronômetro quebra pra linha de baixo.
+- **Painéis girados para cada jogador** (`getSeatRotations` em [players.ts](../src/utils/players.ts) + `RotatedView`): pensando no aparelho deitado no centro da mesa, cada painel fica de frente pra quem senta daquele lado. Layouts em linhas: linha de cima 180°, linha de baixo 0°. Layouts em colunas: coluna com um jogador só na ponta esquerda 90°, na ponta direita 270°; colunas de dois, o de cima 180° e o de baixo 0°. Em 90°/270° o conteúdo é montado com largura e altura trocadas. O swipe converte o arrasto da tela para os eixos do painel (`toPanelAxes`), então "pra direita" é sempre a direita de quem está de frente pro painel. Os modais abertos pelo card (contador, mana, cor) também giram junto. A tela de novo jogo e a busca de token não giram.
 - Bluetooth em aparelhos antigos: `manager.state()` diferente de `PoweredOn` agora mostra a causa (`Unsupported` = sem BLE, `Unauthorized`, `PoweredOff`) e o seletor lembra que no Android 11 ou anterior a Localização precisa estar ligada pro scan BLE achar dispositivos. Impressoras só Bluetooth clássico (SPP) e aparelhos sem BLE não são suportados.
 - Escrita BLE em aparelhos antigos (`useBluetoothPrinter.print`): sintoma típico é a impressora listar e conectar mas não imprimir nada, sem erro — Android antigo negocia MTU menor e escrita **sem resposta** com pacote maior que o MTU é descartada em silêncio. **Modo compatível** (`BLE_COMPAT_*` em [printer.ts](../src/constants/printer.ts)): pacotes de 20 bytes (cabem no MTU mínimo de 23 mesmo se `requestMTU` mentir), escrita **com resposta** quando a characteristic aceita (o ack controla o fluxo) ou, senão, sem resposta com 40ms entre pacotes. Liga sozinho em Android abaixo da API 29 e pode ser alternado na tela de confirmação (só nativo). Fora do modo compatível: pacote = MTU-3, sem resposta, 15ms entre pacotes.
 - Escolha da characteristic: dentro do serviço escolhido, prefere as de `BLE_PREFERRED_WRITE_CHARACTERISTICS` (impressoras conhecidas), depois qualquer sem resposta, depois com resposta. Depois de conectar, a tela mostra qual characteristic/modo/tamanho de bloco foi usado (`connectionInfo`) pra diagnóstico.

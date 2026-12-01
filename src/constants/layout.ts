@@ -18,12 +18,13 @@ export const TOKEN_LANDSCAPE_RESERVED_HEIGHT = 140;
 export const TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO = 0.5;
 export const CARD_ASPECT_RATIO = 63 / 88;
 
-/** Menu popper (ex: ações do jogador): largura, altura de cada item, respiros e distância do botão. */
-export const POPPER_WIDTH = 230;
-export const POPPER_ITEM_HEIGHT = 48;
-export const POPPER_PADDING = 4;
-export const POPPER_MARGIN = 8;
-export const POPPER_GAP = 4;
+/** Rotação (graus, sentido horário) de um painel de jogador para ficar de frente pra quem está sentado naquele lado. */
+export type SeatRotation = 0 | 90 | 180 | 270;
+
+/** Fração da largura do painel que o dedo precisa arrastar para trocar entre vida e contadores. */
+export const PANEL_SWIPE_THRESHOLD = 0.25;
+/** Arrasto mínimo (px) antes de o painel assumir o gesto, para não roubar toques nos botões. */
+export const PANEL_SWIPE_SLOP = 12;
 
 /** Miniatura do carrossel de tokens e espaço entre elas (usados também pra centralizar a selecionada). */
 export const THUMB_WIDTH = 52;

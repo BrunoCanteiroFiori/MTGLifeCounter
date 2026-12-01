@@ -31,14 +31,16 @@ app/_layout.tsx (GameProvider)
       ▼
 app/index.tsx → GameScreen
       │
-      ├── Header: Stepper (nº jogadores, vida inicial) + Sortear 1º jogador + Novo jogo
+      ├── Header: Sortear 1º jogador + Novo jogo (abre NewGameModal: nº jogadores, vida inicial, iniciais)
       ├── PlayerGrid → PlayerCard (por jogador)
-      │        └── Menu ⋯ (PopperMenu) → Modais: CommanderDamageTracker | CounterTracker | ManaTracker | ColorSwatchPicker
+      │        ├── (girado pra quem senta daquele lado, via RotatedView)
+      │        ├── página da vida: iniciais, TurnButton, LifeCounter
+      │        └── swipe pra direita → PlayerExtras: CommanderDamageTracker, veneno/contadores → Modais: CounterTracker | ManaTracker | ColorSwatchPicker
       └── CardSearchLauncher (FAB) → busca Scryfall → TokenCarousel → impressão térmica
                         └── PrinterPicker (modal de scan/seleção Bluetooth)
 ```
 
-Não existe tela de setup separada: configuração (nº jogadores, vida inicial) e jogo convivem na mesma `GameScreen`, via `useGameConfig`. Isso diverge da regra 5 de "Fluxo de configuração inicial → jogo" do `CLAUDE.md`, que previa telas separadas.
+A configuração (nº jogadores, vida inicial, iniciais) fica no modal `NewGameModal`, que abre ao iniciar o app e no botão "Novo jogo", sobre a própria `GameScreen` (não é uma rota separada, como a regra 5 do `CLAUDE.md` previa).
 
 ## Limites conhecidos
 

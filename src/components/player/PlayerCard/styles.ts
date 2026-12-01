@@ -1,27 +1,50 @@
 import { StyleSheet } from "react-native";
 
+import { SeatRotation } from "@/constants/layout";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+
+const MODAL_MAX_WIDTH = 460;
+
+/** Tamanho do modal girado: em 90°/270° a largura disponível é a altura da tela (e vice-versa). */
+export function modalCardSize(windowWidth: number, windowHeight: number, rotation: SeatRotation) {
+  const sideways = rotation === 90 || rotation === 270;
+  const availableWidth = sideways ? windowHeight : windowWidth;
+  const availableHeight = sideways ? windowWidth : windowHeight;
+  return {
+    width: Math.min(availableWidth * 0.92, MODAL_MAX_WIDTH),
+    maxHeight: availableHeight * 0.85,
+  };
+}
 
 export const styles = StyleSheet.create({
   card: {
     flex: 1,
     borderRadius: radius.lg,
     overflow: "hidden",
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
   },
   cardActiveTurn: {
-    borderWidth: 4,
-    borderColor: "#FFFFFF",
+    borderWidth: 3,
+    borderColor: colors.accent,
   },
   cardEliminated: {
     opacity: 0.45,
   },
+  scrim: {
+    flex: 1,
+    backgroundColor: colors.panelScrim,
+    overflow: "hidden",
+  },
+  pager: {
+    flex: 1,
+    flexDirection: "row",
+  },
+  page: {
+    height: "100%",
+  },
   eliminatedBadge: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 5,
@@ -36,46 +59,74 @@ export const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderRadius: radius.sm,
   },
-  scrim: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     paddingTop: spacing.sm,
   },
-  nameInput: {
+  headerSide: {
+    width: 44,
+    alignItems: "flex-end",
+  },
+  extrasHint: {
+    width: 44,
+    height: 28,
+    borderRadius: radius.full,
+    backgroundColor: colors.panelGlass,
+    borderWidth: 1,
+    borderColor: colors.panelGlass,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  extrasHintText: {
     color: colors.text,
-    fontSize: fontSize.md,
-    fontWeight: "700",
-    flex: 1,
+    fontSize: fontSize.sm,
+    fontWeight: "800",
+  },
+  initialsBadge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.panelShade,
+    flexShrink: 1,
+  },
+  initials: {
+    color: colors.text,
+    fontSize: fontSize.lg,
+    fontWeight: "900",
+    letterSpacing: 2,
   },
   firstPlayerBadge: {
-    fontSize: fontSize.md,
+    fontSize: fontSize.lg,
   },
-  turnBanner: {
-    alignItems: "center",
-    alignSelf: "flex-start",
-    marginLeft: spacing.md,
-    marginTop: spacing.xs,
-    paddingVertical: 2,
+  turnRow: {
+    paddingTop: spacing.sm,
     paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-    backgroundColor: "rgba(0,0,0,0.3)",
   },
-  turnBannerText: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: fontSize.sm,
-    fontWeight: "600",
+  lifeArea: {
+    flex: 1,
+    minHeight: 0,
   },
-  turnBannerTime: {
+  statusRow: {
+    position: "absolute",
+    bottom: spacing.xs,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  statusBadge: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
+    fontWeight: "800",
+    backgroundColor: colors.panelShade,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    overflow: "hidden",
   },
   spinBlur: {
     ...StyleSheet.absoluteFill,
@@ -93,36 +144,29 @@ export const styles = StyleSheet.create({
     marginLeft: -24,
     fontSize: 48,
   },
-  lifeArea: {
-    flex: 1,
-    minHeight: 0,
-  },
-  menuBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.12)",
-    marginLeft: spacing.xs,
-  },
-  menuIcon: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontWeight: "800",
-  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",
-    justifyContent: "flex-end",
+    alignItems: "center",
+    justifyContent: "center",
   },
   modalCard: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.md,
-    maxHeight: "70%",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  modalDot: {
+    width: 14,
+    height: 14,
+    borderRadius: radius.full,
   },
   modalTitle: {
     color: colors.text,

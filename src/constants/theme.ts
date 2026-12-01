@@ -1,14 +1,22 @@
 export const colors = {
-  background: "#121212",
-  surface: "#1E1E1E",
-  surfaceAlt: "#2A2A2A",
-  border: "#3A3A3A",
+  background: "#0B0B10",
+  surface: "#17171F",
+  surfaceAlt: "#252531",
+  border: "#34344A",
   text: "#F5F5F5",
   textMuted: "#A0A0A0",
   primary: "#8B5CF6",
   danger: "#EF4444",
   success: "#22C55E",
   poison: "#22C55E",
+  /** Dourado do botão de turno e da coroa do 1º jogador. */
+  accent: "#FBBF24",
+  accentText: "#1A1405",
+  /** Camadas escuras sobre a cor do jogador: deixam a cor viva nas bordas e o número legível no centro. */
+  panelScrim: "rgba(8,8,14,0.42)",
+  panelGlass: "rgba(255,255,255,0.10)",
+  panelGlassStrong: "rgba(255,255,255,0.18)",
+  panelShade: "rgba(0,0,0,0.28)",
   /** Tons claros pro indicador de variação de vida: precisam ler bem sobre qualquer cor de jogador. */
   lifeGain: "#86EFAC",
   lifeLoss: "#FCA5A5",
@@ -55,6 +63,6 @@ export const fontSize = {
   lg: 18,
   xl: 24,
   xxl: 36,
-  life: 48,
+  life: 120,
   lifeMin: 14,
 } as const;

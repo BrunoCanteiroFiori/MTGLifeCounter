@@ -1,0 +1,86 @@
+import React, { useState } from "react";
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+
+import { Button } from "@/components/common/Button";
+import { Stepper } from "@/components/common/Stepper";
+import { INITIAL_LIFE_STEP, INITIALS_MAX_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "@/constants/defaults";
+import { colors } from "@/constants/theme";
+import { colorForIndex, defaultInitials } from "@/utils/players";
+import { styles } from "./styles";
+import { NewGameModalProps } from "./types";
+
+/** Tela de novo jogo: nº de jogadores, vida inicial e as iniciais de cada assento. */
+export function NewGameModal({ playerCount, initialLife, seats, onConfirm, onCancel }: NewGameModalProps) {
+  const [count, setCount] = useState(playerCount);
+  const [life, setLife] = useState(initialLife);
+  const [initials, setInitials] = useState<string[]>(() =>
+    Array.from({ length: MAX_PLAYERS }, (_, index) => seats[index]?.initials ?? "")
+  );
+
+  const setSeatInitials = (index: number, text: string) =>
+    setInitials((current) => current.map((value, i) => (i === index ? text.toUpperCase() : value)));
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+      <Pressable style={styles.backdrop} onPress={onCancel}>
+        <Pressable style={styles.card} onPress={(event) => event.stopPropagation()}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <View>
+              <Text style={styles.title}>Novo jogo</Text>
+              <Text style={styles.subtitle}>Escolha os jogadores e digite as iniciais de cada um.</Text>
+            </View>
+
+            <View style={styles.configRow}>
+              <Stepper
+                label="Jogadores"
+                value={count}
+                min={MIN_PLAYERS}
+                max={MAX_PLAYERS}
+                onIncrement={() => setCount(Math.min(MAX_PLAYERS, count + 1))}
+                onDecrement={() => setCount(Math.max(MIN_PLAYERS, count - 1))}
+              />
+              <Stepper
+                label="Vida inicial"
+                value={life}
+                min={INITIAL_LIFE_STEP}
+                onIncrement={() => setLife(life + INITIAL_LIFE_STEP)}
+                onDecrement={() => setLife(Math.max(INITIAL_LIFE_STEP, life - INITIAL_LIFE_STEP))}
+              />
+            </View>
+
+            <Text style={styles.sectionLabel}>Iniciais</Text>
+            <View style={styles.seats}>
+              {Array.from({ length: count }, (_, index) => {
+                const color = seats[index]?.color ?? colorForIndex(index);
+                return (
+                  <View key={index} style={[styles.seat, { borderColor: color }]}>
+                    <View style={[styles.seatNumber, { backgroundColor: color }]}>
+                      <Text style={styles.seatNumberText}>{index + 1}</Text>
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      value={initials[index]}
+                      onChangeText={(text) => setSeatInitials(index, text)}
+                      placeholder={defaultInitials(index)}
+                      placeholderTextColor={colors.textMuted}
+                      maxLength={INITIALS_MAX_LENGTH}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      selectTextOnFocus
+                      accessibilityLabel={`Iniciais do jogador ${index + 1}`}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+
+            <View style={styles.buttons}>
+              <Button variant="ghost" label="Cancelar" onPress={onCancel} />
+              <Button label="Começar" onPress={() => onConfirm(count, life, initials.slice(0, count))} />
+            </View>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
