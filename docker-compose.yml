@@ -1,7 +1,7 @@
 # Sobe o app no servidor.
 #
 # Padrão: usa o proxy HTTPS que já existe no servidor (nginx, Apache, Traefik...). O app fica só em
-# 127.0.0.1:${MTG_PORT:-8080}; aponte o proxy (com o seu certificado) pra lá. Nada de 80/443 aqui.
+# 127.0.0.1:${MTG_PORT:-8090}; aponte o proxy (com o seu certificado) pra lá. Nada de 80/443 aqui.
 #   docker compose pull && docker compose up -d
 #
 # Servidor sem proxy nenhum: ative o Caddy, que ocupa 80/443, gera o certificado do Let's Encrypt e renova sozinho
@@ -13,7 +13,7 @@ services:
     container_name: mtg-life-counter
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${MTG_PORT:-8080}:80"
+      - "127.0.0.1:${MTG_PORT:-8090}:80"
 
   caddy:
     profiles: ["caddy"]

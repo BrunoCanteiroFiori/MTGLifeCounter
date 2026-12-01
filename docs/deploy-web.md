@@ -65,17 +65,17 @@ O app instalado abre em tela cheia, com ícone próprio, e funciona offline depo
 ## Docker e GitHub Actions
 
 - [Dockerfile](../Dockerfile): estágio 1 roda `npm ci` + `npm run build:web` (Node 22); estágio 2 é um `nginx:alpine` servindo `dist/` com a configuração de cache do PWA ([docker/nginx.conf](../docker/nginx.conf)). O container escuta HTTP na porta 80; o HTTPS fica no proxy da frente.
-- [docker-compose.yml](../docker-compose.yml): sobe a imagem publicada (`ghcr.io/brunocanteirofiori/mtglifecounter:latest`) só em `127.0.0.1:8080` (porta em `MTG_PORT`), pra ser servida pelo **proxy HTTPS que já existe no servidor**, com o certificado de lá. Para servidor sem proxy, o perfil opcional `caddy` ([docker/Caddyfile](../docker/Caddyfile)) ocupa 80/443, emite o certificado do Let's Encrypt e renova sozinho.
+- [docker-compose.yml](../docker-compose.yml): sobe a imagem publicada (`ghcr.io/brunocanteirofiori/mtglifecounter:latest`) só em `127.0.0.1:8090` (porta em `MTG_PORT`), pra ser servida pelo **proxy HTTPS que já existe no servidor**, com o certificado de lá. Para servidor sem proxy, o perfil opcional `caddy` ([docker/Caddyfile](../docker/Caddyfile)) ocupa 80/443, emite o certificado do Let's Encrypt e renova sozinho.
 - [.github/workflows/ci.yml](../.github/workflows/ci.yml): em todo PR e push fora da `main`, roda `tsc` e o build web e guarda o `dist/` como artefato.
-- [.github/workflows/deploy.yml](../.github/workflows/deploy.yml): em push na `main` (ou manual pelo Actions), checa tipos, gera a imagem Docker e publica no GitHub Container Registry com as tags `latest` e o SHA curto. Se os secrets do servidor existirem, entra por SSH e roda `docker compose pull && docker compose up -d`.
+- [.github/workflows/deploy.yml](../.github/workflows/deploy.yml): em push na `main` (ou manual pelo Actions), checa tipos, gera a imagem Docker **para ARM (`linux/arm64`, runner `ubuntu-24.04-arm`)**, porque o servidor é aarch64, e publica no GitHub Container Registry com as tags `latest` e o SHA curto. Se os secrets do servidor existirem, entra por SSH e roda `docker compose pull && docker compose up -d`.
 
 ### Preparar o servidor (uma vez)
 
 **Servidor que já tem proxy com HTTPS (portas 80/443 e certificado configurados)** — o caso padrão, não precisa reconfigurar nada disso:
 
 1. Instale Docker com o plugin compose (se ainda não tiver).
-2. Crie a pasta do app (padrão `~/mtg-life-counter`); o deploy copia o `docker-compose.yml` pra ela. O app sobe só em `127.0.0.1:8080` e não disputa as portas 80/443 com as outras aplicações. Se a 8080 já estiver em uso, crie um `.env` com `MTG_PORT=outra-porta`.
-3. No proxy que já existe, adicione um site pro app apontando pra `http://127.0.0.1:8080`, usando um **subdomínio** (ex.: `mtg.seu-dominio.com`). O app precisa ficar na raiz do domínio: num subcaminho (`seu-dominio.com/mtg`) o service worker e os arquivos não funcionam. O certificado precisa cobrir esse subdomínio: se é curinga (`*.seu-dominio.com`), já cobre; se não, inclua o subdomínio nele (ex.: `certbot --nginx -d mtg.seu-dominio.com`, que também renova junto com os outros).
+2. Crie a pasta do app (padrão `~/mtg-life-counter`); o deploy copia o `docker-compose.yml` pra ela. O app sobe só em `127.0.0.1:8090` e não disputa as portas 80/443 com as outras aplicações. Se a 8090 já estiver em uso, crie um `.env` com `MTG_PORT=outra-porta`.
+3. No proxy que já existe, adicione um site pro app apontando pra `http://127.0.0.1:8090`, usando um **subdomínio** (ex.: `mtg.seu-dominio.com`). O app precisa ficar na raiz do domínio: num subcaminho (`seu-dominio.com/mtg`) o service worker e os arquivos não funcionam. O certificado precisa cobrir esse subdomínio: se é curinga (`*.seu-dominio.com`), já cobre; se não, inclua o subdomínio nele (ex.: `certbot --nginx -d mtg.seu-dominio.com`, que também renova junto com os outros).
 
 Exemplo pro nginx do servidor:
 
@@ -88,7 +88,7 @@ server {
   ssl_certificate_key /caminho/do/privkey.pem;
 
   location / {
-    proxy_pass http://127.0.0.1:8080;
+    proxy_pass http://127.0.0.1:8090;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto https;
   }
@@ -104,16 +104,66 @@ Os cabeçalhos de cache (sem cache no `index.html`/`sw.js`, cache longo nos arqu
 
 **Servidor sem proxy nenhum:** use o Caddy do compose. Aponte o domínio pro servidor, deixe 80 e 443 livres, crie o `.env` com `DOMAIN` e `ACME_EMAIL` e rode `docker compose --profile caddy up -d` (no deploy automático, crie a *variable* `DEPLOY_WITH_CADDY=true` no repositório). O Caddy emite o certificado e renova uns 30 dias antes de vencer, sem cron. Não apague o volume `caddy_data`.
 
+### Servidor acessado só por IP (sem domínio)
+
+PWA só instala e atualiza com HTTPS **confiável**: certificado autoassinado não serve. Sem domínio, a saída mais simples é um nome grátis que aponta pro próprio IP, como o [sslip.io](https://sslip.io): `mtg.137-131-246-109.sslip.io` resolve pra `137.131.246.109` sem configurar nada, e o Let's Encrypt emite certificado normal pra ele (e renova).
+
+Se o proxy do servidor já for um **Caddy**, basta um bloco novo no Caddyfile dele:
+
+```caddy
+mtg.137-131-246-109.sslip.io {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8090
+}
+```
+
+- Caddy rodando **direto no servidor** (fora do Docker): o bloco acima funciona como está.
+- Caddy **em container**: o `127.0.0.1` dele é o próprio container. O jeito mais limpo é pôr o container do MTG na mesma rede Docker do Caddy e usar `reverse_proxy mtg-life-counter:80`. Crie a *variable* `MTG_PROXY_NETWORK` no repositório com o nome dessa rede (veja com `docker network ls`): o deploy roda `docker network connect` a cada atualização, já que o container é recriado.
+
+Outros containers no mesmo servidor não atrapalham: o MTG usa nome próprio (`mtg-life-counter`), pasta própria e só a porta local 8090.
+
+### Alternar entre MTG e Essenza Imóveis no mesmo servidor (sem mexer no outro repositório)
+
+As portas 80/443 só podem ser de um proxy por vez. Em vez de dividir o Caddy da Essenza, dá pra pausar a Essenza e deixar o MTG com o próprio Caddy, e voltar quando quiser. Nada é apagado: containers, banco e certificados da Essenza ficam guardados.
+
+Uma vez: na pasta do MTG no servidor (`DEPLOY_PATH`, ex.: `/opt/mtg-life-counter`), copie `.env.example` pra `.env` e preencha `DOMAIN` (o IP `137.131.246.109`, ou `mtg.137-131-246-109.sslip.io`, ou um domínio) e `ACME_EMAIL`.
+
+```bash
+cd /opt/mtg-life-counter
+./deploy/usar-mtg.sh      # pausa a Essenza e põe o MTG em https://DOMAIN
+./deploy/usar-essenza.sh  # para o Caddy do MTG e religa a Essenza como estava
+```
+
+- A pasta da Essenza é `/opt/essenzaimoveis` por padrão (mude com `ESSENZA_DIR=...`).
+- O deploy do MTG mantém o modo atual: se o Caddy do MTG estiver no ar, atualiza com ele; se não, só atualiza o app, sem tocar nas portas.
+- **Antes de um deploy da Essenza** (push na main de lá), rode `./deploy/usar-essenza.sh`; com o Caddy do MTG ocupando 80/443, o deploy da Essenza falha ao subir o Caddy dela.
+
+### Alternativa: dividir o Caddy da Essenza (os dois no ar ao mesmo tempo)
+
+O Caddy desse servidor roda no projeto compose `essenzaimoveis` e já ocupa 80/443/8080. O MTG entra na rede dele (`essenzaimoveis_default`) e o Caddy encaminha pelo nome do container, sem expor porta nova:
+
+1. No repositório **MTGLifeCounter**: secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (os mesmos valores do SSH da Essenza) e as variables `DEPLOY_PATH=/opt/mtg-life-counter` e `MTG_PROXY_NETWORK=essenzaimoveis_default`.
+2. No repositório **EssenzaImoveis**, no fim de `deploy/Caddyfile` (o workflow de lá copia esse arquivo a cada deploy, então a mudança tem que ir pro repositório):
+
+```caddy
+mtg.137-131-246-109.sslip.io {
+	encode zstd gzip
+	reverse_proxy mtg-life-counter:80
+}
+```
+
+O bloco herda as opções globais de lá (`cert_issuer` com perfil `shortlived`), e o certificado sai e renova sozinho. O site e a API da Essenza não mudam. Até o MTG subir, esse endereço só responde 502.
+
 ### Secrets do repositório (Settings > Secrets and variables > Actions)
 
 | Secret | Obrigatório | Para quê |
 | --- | --- | --- |
-| `DEPLOY_HOST` | sim, pra atualizar o servidor | IP ou domínio do servidor (sem ele, o deploy só publica a imagem) |
-| `DEPLOY_USER` | sim | usuário SSH com permissão no Docker |
-| `DEPLOY_SSH_KEY` | sim | chave privada SSH desse usuário |
-| `DEPLOY_PORT` | não | porta SSH (padrão 22) |
-| `DEPLOY_PATH` | não | pasta do `docker-compose.yml` no servidor (padrão `~/mtg-life-counter`) |
+| `DEPLOY_HOST` (ou `SSH_HOST`) | sim, pra atualizar o servidor | IP ou domínio do servidor (sem ele, o deploy só publica a imagem) |
+| `DEPLOY_USER` (ou `SSH_USER`) | sim | usuário SSH com permissão no Docker |
+| `DEPLOY_SSH_KEY` (ou `SSH_PRIVATE_KEY`) | sim | chave privada SSH desse usuário |
+| `DEPLOY_PORT` (ou `SSH_PORT`) | não | porta SSH (padrão 22) |
+| `DEPLOY_PATH` | não | pasta do `docker-compose.yml` no servidor (padrão `~/mtg-life-counter`; também aceito como *variable*) |
 
-Variable opcional (aba *Variables*): `DEPLOY_WITH_CADDY=true` só se o servidor não tiver proxy próprio e for usar o Caddy.
+Variables opcionais (aba *Variables*): `DEPLOY_WITH_CADDY=true` só se o servidor não tiver proxy próprio e for usar o Caddy deste projeto; `MTG_PROXY_NETWORK` com a rede Docker do proxy de outro projeto, quando ele roda em container.
 
 O servidor faz login no GHCR com o token temporário do próprio workflow, então funciona mesmo com o pacote privado. Sem Actions, dá pra rodar à mão: `docker build -t mtg-life-counter .` e `MTG_IMAGE=mtg-life-counter docker compose up -d`.

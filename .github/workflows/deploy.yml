@@ -18,7 +18,8 @@ permissions:
 jobs:
   image:
     name: Imagem Docker (GHCR)
-    runs-on: ubuntu-latest
+    # o servidor é ARM (aarch64): a imagem é gerada num runner ARM, sem emulação
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +55,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -66,9 +68,9 @@ jobs:
     runs-on: ubuntu-latest
     # só roda se o secret DEPLOY_HOST existir; sem ele o deploy para na imagem publicada
     env:
-      HAS_SERVER: ${{ secrets.DEPLOY_HOST != '' }}
+      HAS_SERVER: ${{ (secrets.DEPLOY_HOST || secrets.SSH_HOST) != '' }}
       # pasta no servidor (relativa à home do usuário SSH, ou caminho absoluto)
-      DEPLOY_DIR: ${{ secrets.DEPLOY_PATH || 'mtg-life-counter' }}
+      DEPLOY_DIR: ${{ secrets.DEPLOY_PATH || vars.DEPLOY_PATH || 'mtg-life-counter' }}
     steps:
       - name: Servidor não configurado
         if: env.HAS_SERVER != 'true'
@@ -82,34 +84,40 @@ jobs:
         if: env.HAS_SERVER == 'true'
         uses: appleboy/scp-action@v0.1.7
         with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: ${{ secrets.DEPLOY_PORT || 22 }}
-          source: docker-compose.yml,docker/Caddyfile,.env.example
+          host: ${{ secrets.DEPLOY_HOST || secrets.SSH_HOST }}
+          username: ${{ secrets.DEPLOY_USER || secrets.SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.DEPLOY_PORT || secrets.SSH_PORT || 22 }}
+          source: docker-compose.yml,docker/Caddyfile,.env.example,deploy/usar-mtg.sh,deploy/usar-essenza.sh
+          strip_components: 0
           target: ${{ env.DEPLOY_DIR }}
 
       - name: docker compose pull && up
         if: env.HAS_SERVER == 'true'
         uses: appleboy/ssh-action@v1
         with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: ${{ secrets.DEPLOY_PORT || 22 }}
-          envs: GHCR_USER,GHCR_TOKEN,DEPLOY_DIR,DEPLOY_WITH_CADDY
+          host: ${{ secrets.DEPLOY_HOST || secrets.SSH_HOST }}
+          username: ${{ secrets.DEPLOY_USER || secrets.SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.DEPLOY_PORT || secrets.SSH_PORT || 22 }}
+          envs: GHCR_USER,GHCR_TOKEN,DEPLOY_DIR,DEPLOY_WITH_CADDY,MTG_PROXY_NETWORK
           script: |
             set -e
             cd "$DEPLOY_DIR"
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            # modo Caddy (servidor sem proxy próprio) só se DEPLOY_WITH_CADDY=true; senão usa o proxy que já existe
-            if [ "$DEPLOY_WITH_CADDY" = "true" ]; then PROFILE="--profile caddy"; else PROFILE=""; fi
+            chmod +x deploy/*.sh
+            # mantém o modo atual: se o Caddy do MTG está no ar (Essenza pausada via ./deploy/usar-mtg.sh), continua com ele;
+            # DEPLOY_WITH_CADDY=true força o modo Caddy. Senão só atualiza o app, sem tocar nas portas 80/443.
+            if [ "$DEPLOY_WITH_CADDY" = "true" ] || docker ps --format '{{.Names}}' | grep -qx mtg-life-counter-caddy; then PROFILE="--profile caddy"; else PROFILE=""; fi
             docker compose $PROFILE pull
             docker compose $PROFILE up -d
             if [ -n "$PROFILE" ]; then docker compose $PROFILE exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true; fi
+            # proxy de outro projeto em container: liga o MTG na rede dele (refeito a cada deploy, pois o container é recriado)
+            if [ -n "$MTG_PROXY_NETWORK" ]; then docker network connect "$MTG_PROXY_NETWORK" mtg-life-counter 2>/dev/null || true; fi
             docker image prune -f
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEPLOY_DIR: ${{ env.DEPLOY_DIR }}
           DEPLOY_WITH_CADDY: ${{ vars.DEPLOY_WITH_CADDY }}
+          MTG_PROXY_NETWORK: ${{ vars.MTG_PROXY_NETWORK }}
