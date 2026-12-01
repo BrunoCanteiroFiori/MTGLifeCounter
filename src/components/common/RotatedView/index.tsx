@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { LayoutChangeEvent, View } from "react-native";
+import { LayoutChangeEvent, View, ViewInstance } from "react-native";
 
 import { styles } from "./styles";
 import { RotatedViewProps } from "./types";
@@ -11,7 +11,7 @@ import { RotatedViewProps } from "./types";
  */
 export function RotatedView({ rotation, children }: RotatedViewProps) {
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
-  const containerRef = useRef<View>(null);
+  const containerRef = useRef<ViewInstance>(null);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;

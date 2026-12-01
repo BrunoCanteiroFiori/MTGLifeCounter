@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, ScrollViewInstance, Text, View, ViewInstance } from "react-native";
 
 import { ScryfallImage } from "@/components/search/ScryfallImage";
 import { THUMB_GAP, THUMB_WIDTH } from "@/constants/layout";
@@ -11,8 +11,8 @@ import { TokenCarouselProps } from "./types";
 const THUMB_STEP = THUMB_WIDTH + THUMB_GAP;
 
 export function TokenCarousel({ cards, selectedIndex, onChangeIndex, maxImageHeight }: TokenCarouselProps) {
-  const thumbViewportRef = useRef<View>(null);
-  const thumbScrollRef = useRef<ScrollView>(null);
+  const thumbViewportRef = useRef<ViewInstance>(null);
+  const thumbScrollRef = useRef<ScrollViewInstance>(null);
   const thumbContentWidth = cards.length * THUMB_STEP;
 
   // measure em vez de onLayout: no web o onLayout não dispara dentro do Modal
