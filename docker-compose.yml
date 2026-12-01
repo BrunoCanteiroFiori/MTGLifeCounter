@@ -1,16 +1,22 @@
-# Sobe o app com HTTPS automático no servidor.
-# 1) copie .env.example para .env e preencha DOMAIN e ACME_EMAIL
-# 2) docker compose pull && docker compose up -d
-# O Caddy gera o certificado do Let's Encrypt e renova sozinho; o app fica só na rede interna.
+# Sobe o app no servidor.
+#
+# Padrão: usa o proxy HTTPS que já existe no servidor (nginx, Apache, Traefik...). O app fica só em
+# 127.0.0.1:${MTG_PORT:-8080}; aponte o proxy (com o seu certificado) pra lá. Nada de 80/443 aqui.
+#   docker compose pull && docker compose up -d
+#
+# Servidor sem proxy nenhum: ative o Caddy, que ocupa 80/443, gera o certificado do Let's Encrypt e renova sozinho
+# (preencha DOMAIN e ACME_EMAIL no .env):
+#   docker compose --profile caddy up -d
 services:
   mtg-life-counter:
     image: ${MTG_IMAGE:-ghcr.io/brunocanteirofiori/mtglifecounter:latest}
     container_name: mtg-life-counter
     restart: unless-stopped
-    expose:
-      - "80"
+    ports:
+      - "127.0.0.1:${MTG_PORT:-8080}:80"
 
   caddy:
+    profiles: ["caddy"]
     image: caddy:2-alpine
     container_name: mtg-life-counter-caddy
     restart: unless-stopped
@@ -21,14 +27,14 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      DOMAIN: ${DOMAIN:?defina DOMAIN no arquivo .env}
-      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no arquivo .env}
+      DOMAIN: ${DOMAIN:-}
+      ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
 
 volumes:
-  # certificados e chaves do Let's Encrypt: não apague, senão o Caddy pede tudo de novo (há limite de emissões)
+  # certificados do Let's Encrypt (só no modo Caddy): não apague, há limite de emissões
   caddy_data:
   caddy_config:

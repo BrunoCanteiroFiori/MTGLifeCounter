@@ -65,18 +65,44 @@ O app instalado abre em tela cheia, com ícone próprio, e funciona offline depo
 ## Docker e GitHub Actions
 
 - [Dockerfile](../Dockerfile): estágio 1 roda `npm ci` + `npm run build:web` (Node 22); estágio 2 é um `nginx:alpine` servindo `dist/` com a configuração de cache do PWA ([docker/nginx.conf](../docker/nginx.conf)). O container escuta HTTP na porta 80; o HTTPS fica no proxy da frente.
-- [docker-compose.yml](../docker-compose.yml): sobe a imagem publicada (`ghcr.io/brunocanteirofiori/mtglifecounter:latest`) e o **Caddy** na frente ([docker/Caddyfile](../docker/Caddyfile)), que cuida do HTTPS: emite o certificado do Let's Encrypt no primeiro acesso, redireciona HTTP pra HTTPS e **renova sozinho** antes de vencer. Os certificados ficam no volume `caddy_data`.
+- [docker-compose.yml](../docker-compose.yml): sobe a imagem publicada (`ghcr.io/brunocanteirofiori/mtglifecounter:latest`) só em `127.0.0.1:8080` (porta em `MTG_PORT`), pra ser servida pelo **proxy HTTPS que já existe no servidor**, com o certificado de lá. Para servidor sem proxy, o perfil opcional `caddy` ([docker/Caddyfile](../docker/Caddyfile)) ocupa 80/443, emite o certificado do Let's Encrypt e renova sozinho.
 - [.github/workflows/ci.yml](../.github/workflows/ci.yml): em todo PR e push fora da `main`, roda `tsc` e o build web e guarda o `dist/` como artefato.
 - [.github/workflows/deploy.yml](../.github/workflows/deploy.yml): em push na `main` (ou manual pelo Actions), checa tipos, gera a imagem Docker e publica no GitHub Container Registry com as tags `latest` e o SHA curto. Se os secrets do servidor existirem, entra por SSH e roda `docker compose pull && docker compose up -d`.
 
 ### Preparar o servidor (uma vez)
 
-1. Aponte o domínio (registro A/AAAA no DNS) pro IP do servidor e libere as portas **80** e **443** no firewall. A 80 é usada pelo Let's Encrypt pra validar o domínio.
-2. Instale Docker com o plugin compose.
-3. Crie a pasta do app (padrão `~/mtg-life-counter`) com `docker-compose.yml`, `docker/Caddyfile` e `.env`. O deploy copia os dois primeiros sozinho; o `.env` é seu: copie `.env.example` pra `.env` e preencha `DOMAIN` e `ACME_EMAIL`.
-4. `docker compose up -d` (ou deixe o workflow de deploy fazer). Em alguns segundos o site responde em `https://DOMAIN` com certificado válido.
+**Servidor que já tem proxy com HTTPS (portas 80/443 e certificado configurados)** — o caso padrão, não precisa reconfigurar nada disso:
 
-Renovação: o Caddy confere os certificados periodicamente e renova uns 30 dias antes de vencer, sem precisar de cron nem reiniciar nada. Não apague o volume `caddy_data`: perder os certificados obriga a pedir de novo, e o Let's Encrypt tem limite de emissões por semana. Se já usa outro proxy com HTTPS no servidor, remova o serviço `caddy` do compose e exponha a porta 80 do app pra ele.
+1. Instale Docker com o plugin compose (se ainda não tiver).
+2. Crie a pasta do app (padrão `~/mtg-life-counter`); o deploy copia o `docker-compose.yml` pra ela. O app sobe só em `127.0.0.1:8080` e não disputa as portas 80/443 com as outras aplicações. Se a 8080 já estiver em uso, crie um `.env` com `MTG_PORT=outra-porta`.
+3. No proxy que já existe, adicione um site pro app apontando pra `http://127.0.0.1:8080`, usando um **subdomínio** (ex.: `mtg.seu-dominio.com`). O app precisa ficar na raiz do domínio: num subcaminho (`seu-dominio.com/mtg`) o service worker e os arquivos não funcionam. O certificado precisa cobrir esse subdomínio: se é curinga (`*.seu-dominio.com`), já cobre; se não, inclua o subdomínio nele (ex.: `certbot --nginx -d mtg.seu-dominio.com`, que também renova junto com os outros).
+
+Exemplo pro nginx do servidor:
+
+```nginx
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name mtg.seu-dominio.com;
+  ssl_certificate     /caminho/do/fullchain.pem;
+  ssl_certificate_key /caminho/do/privkey.pem;
+
+  location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+  }
+}
+server {
+  listen 80;
+  server_name mtg.seu-dominio.com;
+  return 301 https://$host$request_uri;
+}
+```
+
+Os cabeçalhos de cache (sem cache no `index.html`/`sw.js`, cache longo nos arquivos com hash) já vêm do nginx de dentro do container; o proxy só repassa.
+
+**Servidor sem proxy nenhum:** use o Caddy do compose. Aponte o domínio pro servidor, deixe 80 e 443 livres, crie o `.env` com `DOMAIN` e `ACME_EMAIL` e rode `docker compose --profile caddy up -d` (no deploy automático, crie a *variable* `DEPLOY_WITH_CADDY=true` no repositório). O Caddy emite o certificado e renova uns 30 dias antes de vencer, sem cron. Não apague o volume `caddy_data`.
 
 ### Secrets do repositório (Settings > Secrets and variables > Actions)
 
@@ -88,4 +114,6 @@ Renovação: o Caddy confere os certificados periodicamente e renova uns 30 dias
 | `DEPLOY_PORT` | não | porta SSH (padrão 22) |
 | `DEPLOY_PATH` | não | pasta do `docker-compose.yml` no servidor (padrão `~/mtg-life-counter`) |
 
-O servidor faz login no GHCR com o token temporário do próprio workflow, então funciona mesmo com o pacote privado. Sem Actions, dá pra rodar à mão: `docker build -t mtg-life-counter .` e `MTG_IMAGE=mtg-life-counter docker compose up -d` (com o `.env` preenchido).
+Variable opcional (aba *Variables*): `DEPLOY_WITH_CADDY=true` só se o servidor não tiver proxy próprio e for usar o Caddy.
+
+O servidor faz login no GHCR com o token temporário do próprio workflow, então funciona mesmo com o pacote privado. Sem Actions, dá pra rodar à mão: `docker build -t mtg-life-counter .` e `MTG_IMAGE=mtg-life-counter docker compose up -d`.

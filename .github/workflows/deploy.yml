@@ -97,18 +97,19 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT || 22 }}
-          envs: GHCR_USER,GHCR_TOKEN,DEPLOY_DIR
+          envs: GHCR_USER,GHCR_TOKEN,DEPLOY_DIR,DEPLOY_WITH_CADDY
           script: |
             set -e
             cd "$DEPLOY_DIR"
-            if [ ! -f .env ]; then echo "Falta o .env em $(pwd): copie .env.example para .env e preencha DOMAIN e ACME_EMAIL"; exit 1; fi
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            docker compose pull
-            docker compose up -d
-            # Caddyfile pode ter mudado: recarrega sem derrubar (certificados continuam no volume)
-            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
+            # modo Caddy (servidor sem proxy próprio) só se DEPLOY_WITH_CADDY=true; senão usa o proxy que já existe
+            if [ "$DEPLOY_WITH_CADDY" = "true" ]; then PROFILE="--profile caddy"; else PROFILE=""; fi
+            docker compose $PROFILE pull
+            docker compose $PROFILE up -d
+            if [ -n "$PROFILE" ]; then docker compose $PROFILE exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true; fi
             docker image prune -f
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEPLOY_DIR: ${{ env.DEPLOY_DIR }}
+          DEPLOY_WITH_CADDY: ${{ vars.DEPLOY_WITH_CADDY }}
