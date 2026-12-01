@@ -1,20 +1,30 @@
 import { StyleSheet } from "react-native";
 
-import { SEARCH_FAB_SIZE } from "@/constants/layout";
+import { SEARCH_FAB_GAP, SEARCH_FAB_SIZE } from "@/constants/layout";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 export const styles = StyleSheet.create({
-  // botão no centro da mesa: o anel na cor do fundo "recorta" o encontro dos painéis; lupa desenhada com Views
-  fab: {
+  // recorte circular nos cantos dos painéis: fundo da tela + a mesma borda fina dos cards, sem sombra
+  fabCutout: {
     width: SEARCH_FAB_SIZE,
     height: SEARCH_FAB_SIZE,
     borderRadius: radius.full,
-    borderWidth: 4,
-    borderColor: colors.background,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.panelBorder,
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "0 0 0 2px rgba(139, 92, 246, 0.35), 0 6px 16px rgba(0, 0, 0, 0.5)",
+  },
+  // botão no mesmo nível dos painéis: chapado, só um contorno claro por dentro; lupa desenhada com Views
+  fab: {
+    width: SEARCH_FAB_SIZE - SEARCH_FAB_GAP * 2,
+    height: SEARCH_FAB_SIZE - SEARCH_FAB_GAP * 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.22)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   fabPressed: {
     transform: [{ scale: 0.92 }],

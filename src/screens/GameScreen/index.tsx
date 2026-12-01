@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/common/Button";
@@ -29,6 +29,8 @@ export function GameScreen() {
   const insets = useSafeAreaInsets();
   // abrir o app já é começar um jogo: pede as iniciais logo de cara
   const [newGameOpen, setNewGameOpen] = useState(true);
+  // barra do topo escondível pra dar mais área aos painéis; um botãozinho no canto traz de volta
+  const [headerHidden, setHeaderHidden] = useState(false);
 
   const opponentsOf = (player: Player) =>
     getClockwiseOpponents(state.players, player.id).map((opponent) => ({
@@ -56,25 +58,52 @@ export function GameScreen() {
         { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
       ]}
     >
-      <View style={styles.header}>
-        <Text style={styles.title}>
-          MTG <Text style={styles.titleAccent}>Life</Text>
-        </Text>
+      {headerHidden ? null : (
+        <View style={styles.header}>
+          <Text style={styles.title}>
+            MTG <Text style={styles.titleAccent}>Life</Text>
+          </Text>
 
-        <View style={styles.headerButtons}>
-          {updateReady ? <Button variant="secondary" label="⟳ Atualizar" onPress={applyUpdate} /> : null}
-          <Button
-            variant="secondary"
-            label={isSpinning ? "Sorteando..." : "🎲 Sortear 1º"}
-            // sortear só antes de começar: com partida rolando (vida mexida, turno já sorteado...) fica travado
-            disabled={isSpinning || gameInProgress}
-            onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
-          />
-          <Button variant="primary" label="Novo jogo" onPress={() => setNewGameOpen(true)} />
+          <View style={styles.headerButtons}>
+            {updateReady ? <Button variant="secondary" label="⟳ Atualizar" onPress={applyUpdate} /> : null}
+            <Button
+              variant="secondary"
+              label={isSpinning ? "Sorteando..." : "🎲 Sortear 1º"}
+              // sortear só antes de começar: com partida rolando (vida mexida, turno já sorteado...) fica travado
+              disabled={isSpinning || gameInProgress}
+              onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
+            />
+            <Button variant="primary" label="Novo jogo" onPress={() => setNewGameOpen(true)} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Esconder a barra do topo"
+              hitSlop={8}
+              style={({ pressed }) => [styles.headerToggle, pressed && styles.headerTogglePressed]}
+              onPress={() => setHeaderHidden(true)}
+            >
+              <Text style={styles.headerToggleText}>⌃</Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      )}
 
       <View style={styles.gridWrapper}>
+        {headerHidden ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mostrar a barra do topo"
+            hitSlop={8}
+            // na mesma divisa de colunas do botão de busca: cai no vão entre painéis, não em cima de um
+            style={({ pressed }) => [
+              styles.headerShow,
+              { left: `${getSearchFabLeft(state.players.length) * 100}%` },
+              pressed && styles.headerTogglePressed,
+            ]}
+            onPress={() => setHeaderHidden(false)}
+          >
+            <Text style={[styles.headerToggleText, styles.headerShowText, updateReady && styles.headerToggleAlert]}>▾</Text>
+          </Pressable>
+        ) : null}
         <PlayerGrid
           players={state.players}
           renderCard={(player, rotation) => (

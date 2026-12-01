@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 
 import { SEARCH_FAB_SIZE } from "@/constants/layout";
-import { colors, fontSize, spacing } from "@/constants/theme";
+import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 export const styles = StyleSheet.create({
   screen: {
@@ -30,6 +30,48 @@ export const styles = StyleSheet.create({
   headerButtons: {
     flexDirection: "row",
     gap: spacing.sm,
+  },
+  headerToggle: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceAlt,
+  },
+  // versão nova pronta com a barra escondida: a setinha fica dourada pra chamar atenção
+  headerToggleAlert: {
+    color: colors.accent,
+  },
+  headerTogglePressed: {
+    opacity: 0.7,
+  },
+  headerToggleText: {
+    color: colors.text,
+    fontSize: fontSize.lg,
+    fontWeight: "800",
+  },
+  // com a barra escondida: botãozinho discreto no canto de cima, por cima dos painéis
+  headerShowText: {
+    fontSize: fontSize.md,
+    lineHeight: fontSize.md + 2,
+  },
+  headerShow: {
+    position: "absolute",
+    top: 0,
+    left: "50%",
+    marginLeft: -24,
+    width: 48,
+    height: 24,
+    borderBottomLeftRadius: radius.md,
+    borderBottomRightRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderTopWidth: 0,
+    borderColor: colors.panelBorder,
+    zIndex: 20,
   },
   gridWrapper: {
     flex: 1,

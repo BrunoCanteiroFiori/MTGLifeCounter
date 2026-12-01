@@ -52,6 +52,8 @@ Para atualizar: rode `npm run build:web` de novo e substitua os arquivos no serv
 - **Android (Chrome/Edge)** e **PC (Chrome/Edge)**: pelo próprio navegador, no ícone de instalar da barra de endereço (PC) ou no menu > Instalar app / Adicionar à tela inicial (Android). O app não tem botão próprio de instalação, de propósito.
 - **iPhone (Safari)**: Compartilhar > Adicionar à Tela de Início (o iOS não permite botão próprio de instalação).
 
+**Quando a opção de instalar não aparece:** o navegador só oferece instalar quando o site vem do build (`npm run build:web`) servido com HTTPS. Não aparece no servidor de desenvolvimento (`npm start`/`expo start`, porta 8081), nem acessando o PC pelo IP da rede (`http://192.168...`), porque isso não é HTTPS. Pra testar no PC: `npm run serve:web` e abrir http://localhost:8080 no Chrome/Edge (ícone de instalar na barra de endereço). No celular, só depois de publicar com HTTPS. Também não aparece se o app já estiver instalado.
+
 O app instalado abre em tela cheia, com ícone próprio, e funciona offline depois da primeira abertura (busca de token e tradução precisam de internet).
 
 ## Como a atualização automática funciona

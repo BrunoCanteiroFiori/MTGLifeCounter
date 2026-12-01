@@ -30,5 +30,7 @@ export const PANEL_SWIPE_SLOP = 12;
 export const THUMB_WIDTH = 52;
 export const THUMB_GAP = 6;
 
-/** Botão de busca no centro da mesa (já com o anel). */
-export const SEARCH_FAB_SIZE = 60;
+/** Recorte do botão de busca no centro da mesa (círculo na cor do fundo que "come" os cantos dos painéis). */
+export const SEARCH_FAB_SIZE = 76;
+/** Folga entre o botão de busca e a borda do recorte, igual ao espaço entre os painéis. */
+export const SEARCH_FAB_GAP = 8;

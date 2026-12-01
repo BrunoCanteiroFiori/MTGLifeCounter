@@ -18,6 +18,8 @@ export const colors = {
   panelGlass: "rgba(255,255,255,0.10)",
   panelGlassStrong: "rgba(255,255,255,0.18)",
   panelShade: "rgba(0,0,0,0.28)",
+  /** Borda fina dos painéis (repetida no recorte do botão de busca pra parecer encaixado). */
+  panelBorder: "rgba(255,255,255,0.14)",
   /** Tons claros pro indicador de variação de vida: precisam ler bem sobre qualquer cor de jogador. */
   lifeGain: "#86EFAC",
   lifeLoss: "#FCA5A5",

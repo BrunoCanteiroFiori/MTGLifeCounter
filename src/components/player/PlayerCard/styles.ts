@@ -22,7 +22,7 @@ export const styles = StyleSheet.create({
     borderRadius: radius.lg,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
+    borderColor: colors.panelBorder,
   },
   cardActiveTurn: {
     borderWidth: 3,

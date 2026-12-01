@@ -132,18 +132,21 @@ export function CardSearchLauncher() {
 
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Buscar token"
-        hitSlop={6}
-        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-        onPress={() => setModalOpen(true)}
-      >
-        <View style={styles.searchIcon} pointerEvents="none">
-          <View style={styles.searchLens} />
-          <View style={styles.searchHandle} />
-        </View>
-      </Pressable>
+      {/* recorte na cor do fundo, com a mesma borda dos painéis: o botão parece encaixado entre eles, não por cima */}
+      <View style={styles.fabCutout}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Buscar token"
+          hitSlop={6}
+          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+          onPress={() => setModalOpen(true)}
+        >
+          <View style={styles.searchIcon} pointerEvents="none">
+            <View style={styles.searchLens} />
+            <View style={styles.searchHandle} />
+          </View>
+        </Pressable>
+      </View>
 
       <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>
         <Pressable
