@@ -42,6 +42,7 @@ export const styles = StyleSheet.create({
   },
   page: {
     height: "100%",
+    overflow: "hidden",
   },
   eliminatedBadge: {
     ...StyleSheet.absoluteFill,
@@ -67,11 +68,11 @@ export const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   headerSide: {
-    width: 44,
+    width: 28,
     alignItems: "flex-end",
   },
   extrasHint: {
-    width: 44,
+    width: 36,
     height: 28,
     borderRadius: radius.full,
     backgroundColor: colors.panelGlass,
@@ -86,7 +87,8 @@ export const styles = StyleSheet.create({
     fontWeight: "800",
   },
   initialsBadge: {
-    paddingHorizontal: spacing.md,
+    marginHorizontal: spacing.xs,
+    paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radius.full,
     backgroundColor: colors.panelShade,
@@ -96,7 +98,7 @@ export const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.lg,
     fontWeight: "900",
-    letterSpacing: 2,
+    letterSpacing: 1,
   },
   firstPlayerBadge: {
     fontSize: fontSize.lg,

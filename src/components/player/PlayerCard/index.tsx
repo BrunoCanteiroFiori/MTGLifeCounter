@@ -1,6 +1,6 @@
 import { BlurView } from "expo-blur";
-import React, { useState } from "react";
-import { Animated, LayoutChangeEvent, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Animated, Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 import { ColorSwatchPicker } from "@/components/player/ColorSwatchPicker";
 import { CounterTracker } from "@/components/player/CounterTracker";
@@ -9,10 +9,14 @@ import { ManaTracker } from "@/components/player/ManaTracker";
 import { PlayerExtras } from "@/components/player/PlayerExtras";
 import { PlayerExtrasModal } from "@/components/player/PlayerExtras/types";
 import { TurnButton } from "@/components/player/TurnButton";
+import { useElementSize } from "@/hooks/useElementSize";
 import { usePanelSwipe } from "@/hooks/usePanelSwipe";
 import { useResponsive } from "@/hooks/useResponsive";
 import { modalCardSize, styles } from "./styles";
 import { PlayerCardProps } from "./types";
+
+/** Abaixo desta largura (px) o card esconde o atalho de contadores do cabeçalho. */
+const COMPACT_CARD_WIDTH = 170;
 
 const MODAL_TITLES: Record<PlayerExtrasModal, string> = {
   counters: "Contadores",
@@ -48,7 +52,12 @@ export function PlayerCard({
 
   const maxCommanderDamage = Math.max(0, ...opponents.map((opponent) => opponent.damage));
 
-  const handleLayout = (event: LayoutChangeEvent) => swipe.setWidth(event.nativeEvent.layout.width);
+  const cardSize = useElementSize();
+  const { setWidth } = swipe;
+  const cardWidth = cardSize.size?.width ?? 0;
+  useEffect(() => setWidth(cardWidth), [cardWidth, setWidth]);
+  // card estreito (ex: retrato com 4+ jogadores): esconde o atalho "⚔ ›" pra sobrar espaço às iniciais; o swipe continua
+  const isCompact = cardWidth > 0 && cardWidth < COMPACT_CARD_WIDTH;
 
   return (
     <View
@@ -58,9 +67,8 @@ export function PlayerCard({
         isActiveTurn && styles.cardActiveTurn,
         isEliminated && styles.cardEliminated,
       ]}
-      onLayout={handleLayout}
     >
-      <View style={styles.scrim} {...swipe.panHandlers}>
+      <View ref={cardSize.ref} style={styles.scrim} onLayout={cardSize.onLayout} {...swipe.panHandlers}>
         <Animated.View
           style={[styles.pager, { width: swipe.width * 2, transform: [{ translateX: swipe.translateX }] }]}
         >
@@ -79,16 +87,20 @@ export function PlayerCard({
 
           <View style={[styles.page, { width: swipe.width }]}>
             <View style={styles.header}>
-              <Pressable
-                style={styles.extrasHint}
-                onPress={swipe.showExtras}
-                hitSlop={8}
-                accessibilityLabel="Abrir contadores e dano de comandante"
-              >
-                <Text style={styles.extrasHintText}>⚔ ›</Text>
-              </Pressable>
+              {isCompact ? (
+                <View style={styles.headerSide} />
+              ) : (
+                <Pressable
+                  style={styles.extrasHint}
+                  onPress={swipe.showExtras}
+                  hitSlop={8}
+                  accessibilityLabel="Abrir contadores e dano de comandante"
+                >
+                  <Text style={styles.extrasHintText}>⚔ ›</Text>
+                </Pressable>
+              )}
               <View style={styles.initialsBadge}>
-                <Text style={styles.initials} numberOfLines={1}>
+                <Text style={styles.initials} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
                   {player.name}
                 </Text>
               </View>

@@ -1,31 +1,17 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
-import { LayoutChangeEvent, View, ViewInstance } from "react-native";
+import React from "react";
+import { View } from "react-native";
 
+import { useElementSize } from "@/hooks/useElementSize";
 import { styles } from "./styles";
 import { RotatedViewProps } from "./types";
 
 /**
  * Gira o conteúdo para ficar de frente pra quem está sentado daquele lado.
  * Em 90°/270° o conteúdo é montado com largura e altura trocadas e girado no centro,
- * assim ocupa exatamente a área da célula depois de girar.
+ * assim ocupa exatamente a área da célula depois de girar (remedido ao girar a tela).
  */
 export function RotatedView({ rotation, children }: RotatedViewProps) {
-  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
-  const containerRef = useRef<ViewInstance>(null);
-
-  const handleLayout = (event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    setBox({ width, height });
-  };
-
-  // no web o onLayout às vezes não dispara ao remontar a grade (ex: trocar o nº de jogadores):
-  // mede uma vez ao montar pra não deixar a célula vazia
-  useLayoutEffect(() => {
-    if (rotation !== 90 && rotation !== 270) return;
-    containerRef.current?.measure((_x, _y, width, height) => {
-      if (width > 0 && height > 0) setBox({ width, height });
-    });
-  }, [rotation]);
+  const { ref, size: box, onLayout } = useElementSize();
 
   if (rotation === 0) return <View style={styles.container}>{children}</View>;
 
@@ -38,7 +24,7 @@ export function RotatedView({ rotation, children }: RotatedViewProps) {
   }
 
   return (
-    <View ref={containerRef} style={styles.container} onLayout={handleLayout}>
+    <View ref={ref} style={styles.container} onLayout={onLayout}>
       {box ? (
         <View
           style={[

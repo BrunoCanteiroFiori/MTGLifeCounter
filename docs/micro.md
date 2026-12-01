@@ -43,6 +43,7 @@ src/
     useTurn.ts             # jogador ativo, turno, avançar turno
     useElapsedSeconds.ts   # cronômetro do turno atual
     useFirstPlayerSpin.ts  # animação de sorteio do 1º jogador
+    useElementSize.ts      # tamanho de uma View (onLayout + remedida ao mudar a janela)
     usePanelSwipe.ts       # swipe entre as páginas do card (PanResponder + Animated), no eixo do painel girado
     useHoldRepeat.ts       # toque = tapStep, segurar = holdStep repetido até soltar (handlers pra Pressable)
     useLifeChangeIndicator.ts # variação de vida acumulada + contagem de 10s após soltar o botão
