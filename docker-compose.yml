@@ -1,0 +1,10 @@
+# Sobe o app no servidor a partir da imagem publicada pelo GitHub Actions (ghcr.io).
+# Uso: docker compose pull && docker compose up -d
+# Ponha um proxy com HTTPS na frente apontando pra porta abaixo (obrigatório pro PWA instalar e atualizar).
+services:
+  mtg-life-counter:
+    image: ${MTG_IMAGE:-ghcr.io/brunocanteirofiori/mtglifecounter:latest}
+    container_name: mtg-life-counter
+    restart: unless-stopped
+    ports:
+      - "${MTG_PORT:-8080}:80"

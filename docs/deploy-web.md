@@ -61,3 +61,28 @@ O app instalado abre em tela cheia, com ícone próprio, e funciona offline depo
 - Ao abrir o app, a página vem da rede primeiro (até 3s; sem rede, usa o cache), então já abre na versão mais nova.
 - Com o app aberto, ele procura versão nova ao voltar pro app e a cada 30 minutos ([serviceWorker.ts](../src/utils/serviceWorker.ts)). O service worker novo baixa tudo e assume sozinho.
 - Se não há nada a perder (sem partida em andamento, sem iniciais digitadas e sem a tela de novo jogo aberta), a página recarrega sozinha. Se tem partida rolando, aparece o botão "⟳ Atualizar" no topo: a partida não é salva, então recarregar no meio apagaria o jogo. A versão nova abre de qualquer forma na próxima vez que o app for aberto.
+
+## Docker e GitHub Actions
+
+- [Dockerfile](../Dockerfile): estágio 1 roda `npm ci` + `npm run build:web` (Node 22); estágio 2 é um `nginx:alpine` servindo `dist/` com a configuração de cache do PWA ([docker/nginx.conf](../docker/nginx.conf)). O container escuta HTTP na porta 80; o HTTPS fica no proxy da frente.
+- [docker-compose.yml](../docker-compose.yml): sobe a imagem publicada (`ghcr.io/brunocanteirofiori/mtglifecounter:latest`) na porta `8080` do servidor (mude com `MTG_PORT`).
+- [.github/workflows/ci.yml](../.github/workflows/ci.yml): em todo PR e push fora da `main`, roda `tsc` e o build web e guarda o `dist/` como artefato.
+- [.github/workflows/deploy.yml](../.github/workflows/deploy.yml): em push na `main` (ou manual pelo Actions), checa tipos, gera a imagem Docker e publica no GitHub Container Registry com as tags `latest` e o SHA curto. Se os secrets do servidor existirem, entra por SSH e roda `docker compose pull && docker compose up -d`.
+
+### Preparar o servidor (uma vez)
+
+1. Instale Docker com o plugin compose.
+2. Crie a pasta do app (padrão `~/mtg-life-counter`) e copie o `docker-compose.yml` pra ela.
+3. Configure o proxy com HTTPS apontando pra `http://127.0.0.1:8080`. Exemplo com Caddy, que já emite o certificado: `seu-dominio.com { reverse_proxy 127.0.0.1:8080 }`.
+
+### Secrets do repositório (Settings > Secrets and variables > Actions)
+
+| Secret | Obrigatório | Para quê |
+| --- | --- | --- |
+| `DEPLOY_HOST` | sim, pra atualizar o servidor | IP ou domínio do servidor (sem ele, o deploy só publica a imagem) |
+| `DEPLOY_USER` | sim | usuário SSH com permissão no Docker |
+| `DEPLOY_SSH_KEY` | sim | chave privada SSH desse usuário |
+| `DEPLOY_PORT` | não | porta SSH (padrão 22) |
+| `DEPLOY_PATH` | não | pasta do `docker-compose.yml` no servidor (padrão `~/mtg-life-counter`) |
+
+O servidor faz login no GHCR com o token temporário do próprio workflow, então funciona mesmo com o pacote privado. Sem Actions, dá pra rodar à mão: `docker build -t mtg-life-counter .` e `docker run -d -p 8080:80 mtg-life-counter`.
