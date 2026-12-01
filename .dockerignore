@@ -11,3 +11,4 @@ ios
 .env*
 Dockerfile
 docker-compose.yml
+docker/Caddyfile

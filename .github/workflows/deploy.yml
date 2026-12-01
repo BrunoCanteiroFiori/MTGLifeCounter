@@ -67,10 +67,27 @@ jobs:
     # só roda se o secret DEPLOY_HOST existir; sem ele o deploy para na imagem publicada
     env:
       HAS_SERVER: ${{ secrets.DEPLOY_HOST != '' }}
+      # pasta no servidor (relativa à home do usuário SSH, ou caminho absoluto)
+      DEPLOY_DIR: ${{ secrets.DEPLOY_PATH || 'mtg-life-counter' }}
     steps:
       - name: Servidor não configurado
         if: env.HAS_SERVER != 'true'
         run: echo "Secrets DEPLOY_HOST/DEPLOY_USER/DEPLOY_SSH_KEY não configurados; imagem publicada no GHCR, servidor não atualizado."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_SERVER == 'true'
+
+      # mantém docker-compose.yml e Caddyfile do servidor iguais aos do repositório (o .env de lá não é tocado)
+      - name: Copiar compose e Caddyfile
+        if: env.HAS_SERVER == 'true'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT || 22 }}
+          source: docker-compose.yml,docker/Caddyfile,.env.example
+          target: ${{ env.DEPLOY_DIR }}
 
       - name: docker compose pull && up
         if: env.HAS_SERVER == 'true'
@@ -80,15 +97,18 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT || 22 }}
-          envs: GHCR_USER,GHCR_TOKEN,DEPLOY_PATH
+          envs: GHCR_USER,GHCR_TOKEN,DEPLOY_DIR
           script: |
             set -e
-            cd "${DEPLOY_PATH:-$HOME/mtg-life-counter}"
+            cd "$DEPLOY_DIR"
+            if [ ! -f .env ]; then echo "Falta o .env em $(pwd): copie .env.example para .env e preencha DOMAIN e ACME_EMAIL"; exit 1; fi
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             docker compose pull
             docker compose up -d
+            # Caddyfile pode ter mudado: recarrega sem derrubar (certificados continuam no volume)
+            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
             docker image prune -f
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_DIR: ${{ env.DEPLOY_DIR }}

@@ -1,0 +1,12 @@
+# Proxy HTTPS do MTG Life Counter.
+# O Caddy emite o certificado do Let's Encrypt sozinho no primeiro acesso, redireciona HTTP -> HTTPS
+# e renova o certificado automaticamente antes de vencer (guarda tudo no volume caddy_data).
+# Requisitos: o domínio (DOMAIN) apontando pro IP do servidor e as portas 80 e 443 abertas.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy mtg-life-counter:80
+}
