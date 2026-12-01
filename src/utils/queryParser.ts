@@ -25,19 +25,32 @@ function normalize(text: string): string {
     .trim();
 }
 
-function removeWholeWord(text: string, word: string): string {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp(`\\b${escaped}\\b`, "g"), " ");
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const KEYWORD_ENTRIES = Object.entries(KEYWORD_MAP).sort(
-  (a, b) => b[0].split(" ").length - a[0].split(" ").length || b[0].length - a[0].length
+function removeWholeWord(text: string, word: string): string {
+  return text.replace(new RegExp(`\\b${escapeRegex(word)}\\b`, "g"), " ");
+}
+
+function sortLongestFirst(entries: [string, string][]): [string, string][] {
+  return entries.sort(
+    (a, b) => b[0].split(" ").length - a[0].split(" ").length || b[0].length - a[0].length
+  );
+}
+
+const KEYWORD_ENTRIES = sortLongestFirst(Object.entries(KEYWORD_MAP));
+
+/** frases de tipo com mais de uma palavra (ex: "o mano"), casadas antes das palavras soltas */
+const TYPE_PHRASE_ENTRIES = sortLongestFirst(
+  Object.entries(CREATURE_TYPE_MAP).filter(([phrase]) => phrase.includes(" "))
 );
 
 /**
- * Extrai poder/resistência, habilidades (palavras-chave) e tipo de criatura
+ * Extrai poder/resistência, habilidades (palavras-chave) e tipos de criatura
  * de uma frase falada/digitada em português ou inglês. Suporta múltiplas
- * palavras-chave simultâneas e conectores de P/R por extenso ("um barra um").
+ * palavras-chave simultâneas, tipos compostos ("gato zumbi" -> Cat + Zombie)
+ * e conectores de P/R por extenso ("um barra um").
  */
 export function parseCardQuery(raw: string): ParsedCardQuery {
   let text = normalize(raw);
@@ -48,10 +61,18 @@ export function parseCardQuery(raw: string): ParsedCardQuery {
 
   const keywords: string[] = [];
   for (const [phrase, slug] of KEYWORD_ENTRIES) {
-    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const regex = new RegExp(`\\b${escaped}\\b`);
+    const regex = new RegExp(`\\b${escapeRegex(phrase)}\\b`);
     if (regex.test(text)) {
       if (!keywords.includes(slug)) keywords.push(slug);
+      text = text.replace(regex, " ").replace(/\s+/g, " ").trim();
+    }
+  }
+
+  const tokenTypes: string[] = [];
+  for (const [phrase, type] of TYPE_PHRASE_ENTRIES) {
+    const regex = new RegExp(`\\b${escapeRegex(phrase)}\\b`, "g");
+    if (regex.test(text)) {
+      if (!tokenTypes.includes(type)) tokenTypes.push(type);
       text = text.replace(regex, " ").replace(/\s+/g, " ").trim();
     }
   }
@@ -62,7 +83,9 @@ export function parseCardQuery(raw: string): ParsedCardQuery {
 
   let power: number | null = null;
   let toughness: number | null = null;
-  const ptMatch = text.match(/\b(\d+)\s*(?:\/|-|barra|por|e)?\s*(\d+)\b/);
+  // separador explícito primeiro, pra quantidade não virar poder: "dois um barra um" = 1/1, não 2/1
+  const ptMatch =
+    text.match(/\b(\d+)\s*(?:\/|-|barra|por|e)\s*(\d+)\b/) ?? text.match(/\b(\d+)\s+(\d+)\b/);
   if (ptMatch) {
     power = Number(ptMatch[1]);
     toughness = Number(ptMatch[2]);
@@ -75,13 +98,13 @@ export function parseCardQuery(raw: string): ParsedCardQuery {
 
   text = text.replace(/\s+/g, " ").trim();
 
-  const tokenTypes: string[] = [];
   const unmatchedWords: string[] = [];
   for (const word of text.split(" ").filter(Boolean)) {
     const mapped = CREATURE_TYPE_MAP[word];
     if (mapped) {
       if (!tokenTypes.includes(mapped)) tokenTypes.push(mapped);
-    } else {
+    } else if (!/^\d+$/.test(word)) {
+      // número solto é quantidade ("dois tokens de elfo"), não faz parte do nome
       unmatchedWords.push(word);
     }
   }

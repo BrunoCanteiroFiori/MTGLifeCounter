@@ -9,6 +9,9 @@ export const colors = {
   danger: "#EF4444",
   success: "#22C55E",
   poison: "#22C55E",
+  /** Tons claros pro indicador de variação de vida: precisam ler bem sobre qualquer cor de jogador. */
+  lifeGain: "#86EFAC",
+  lifeLoss: "#FCA5A5",
   mana: {
     W: "#F8F6D8",
     U: "#0E68AB",

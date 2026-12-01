@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Image, Modal, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
 
 import { Button } from "@/components/common/Button";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
@@ -21,6 +21,7 @@ import { styles } from "./styles";
 
 const PRINTER_WIDTH_OPTIONS = PRINTER_WIDTHS.map((w) => ({ label: `${w}px`, value: w }));
 const REVEAL_DURATION_MS = 1400;
+const isWebPlatform = Platform.OS === "web";
 
 export function CardSearchLauncher() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -215,6 +216,14 @@ export function CardSearchLauncher() {
                           : "Selecionar impressora Bluetooth"}
                       </Text>
                     </Pressable>
+                    {printer.connectionInfo ? <Text style={styles.hint}>{printer.connectionInfo}</Text> : null}
+                    {printer.isSupported && !isWebPlatform ? (
+                      <Pressable onPress={() => printer.setCompatMode(!printer.compatMode)}>
+                        <Text style={styles.hint}>
+                          {printer.compatMode ? "☑" : "☐"} Modo compatível (aparelhos antigos, mais lento)
+                        </Text>
+                      </Pressable>
+                    ) : null}
                     {printError ? <Text style={styles.errorText}>{printError}</Text> : null}
                     <SegmentedControl
                       options={PRINTER_WIDTH_OPTIONS}

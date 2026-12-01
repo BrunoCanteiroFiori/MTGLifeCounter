@@ -13,19 +13,21 @@ src/
       Button/
       SegmentedControl/
       Stepper/
+      PopperMenu/       # menu flutuante ancorado num botão (Modal transparente + posição calculada)
     player/             # UI de domínio "jogador"
       ColorSwatchPicker/
       CommanderDamageTracker/
       CounterTracker/
       LifeCounter/
+      LifeChangeIndicator/ # variação de vida (+/−) translúcida com barra e segundos restantes
       ManaTracker/
-      PlayerCard/       # compõe os trackers acima em modais
+      PlayerCard/       # nome + botão ⋯ (PopperMenu) que abre os trackers em modais
       PlayerGrid/        # layout responsivo da grade de PlayerCard
     search/             # UI de domínio "busca de token"
       CardSearchLauncher/  # FAB + modal de busca + fluxo de impressão (compõe useBluetoothPrinter + useScryfallSearch)
       PrinterPicker/        # modal de scan/seleção de impressora Bluetooth
       TokenCarousel/        # carrossel de resultados do Scryfall
-      ScryfallImage/        # <Image> do Scryfall: baixa via fetch com headers e exibe como data URI (nativo)
+      ScryfallImage/        # <Image> do Scryfall: baixa pro cache do app (headers do Scryfall) e exibe o arquivo local; spinner/erro na tela
 
   screens/
     GameScreen/         # única screen; orquestra hooks + Context
@@ -37,10 +39,12 @@ src/
     useElapsedSeconds.ts   # cronômetro do turno atual
     useFirstPlayerSpin.ts  # animação de sorteio do 1º jogador
     useHoldRepeat.ts       # toque = tapStep, segurar = holdStep repetido até soltar (handlers pra Pressable)
+    useLifeChangeIndicator.ts # variação de vida acumulada + contagem de 10s após soltar o botão
     useImmersiveMode.ts    # Android: esconde barra de navegação (reaplica ao voltar pro app)
     useResponsive.ts       # breakpoint via useWindowDimensions (único ponto de leitura de dimensões)
     useScryfallSearch.ts   # estado da busca de token: voz, texto, resultados, conversão + envio (recebe sendToPrinter)
-    useScryfallImageUri.ts # URI exibível de imagem do Scryfall (data URI no nativo, URL direta no web)
+    useScryfallImageUri.ts # URI exibível de imagem do Scryfall (arquivo local no nativo, URL direta no web)
+    useClearImageCacheOnStart.ts # limpa o cache de imagens ao abrir o app
     useBluetoothPrinter.ts # BLE: permissões, scan, conexão, descoberta de characteristic, envio em chunks
 
   context/
@@ -66,12 +70,14 @@ src/
     scryfallApi.ts           # searchCardSmart, extractImageUrl/ThumbnailUrl (chama API Scryfall)
     queryParser.ts           # parseCardQuery — extrai P/T, keywords, tipo de fala/texto PT/EN
     translate.ts              # translateToEnglish via MyMemory API
-    imageProcessing.ts        # convertCardForPrint — resize + dithering Floyd-Steinberg + ESC/POS
+    imageProcessing.ts        # convertCardForPrint — download + decode JPEG + ESC/POS
+    imageDithering.ts         # redução por área, contraste, realce e dithering serpentino (puro)
     base64.ts                  # toBase64 (usado por png.ts e useBluetoothPrinter)
     chunkBytes.ts               # chunkBytes — fatia Uint8Array em pedaços de tamanho fixo (puro)
     carouselScroll.ts           # calculateCenteredScrollOffset — offset pra centralizar o item selecionado (limitado às pontas)
-    scryfallImage.ts            # fetchImageDataUri — baixa imagem com headers do Scryfall e cacheia
+    scryfallImage.ts            # downloadImageToCache / clearImageCache — pasta temporária `scryfall-images` no cache do app (expo-file-system)
     lifeFont.ts                 # calculateLifeFontSize — fonte da vida que cabe na caixa (largura x altura)
+    popperPosition.ts           # calculatePopperPosition — posição do menu (abaixo/acima do botão, limitado à janela)
     png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas
 ```
 

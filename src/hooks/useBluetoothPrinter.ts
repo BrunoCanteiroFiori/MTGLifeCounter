@@ -5,6 +5,10 @@ import type { BleManager, Characteristic, Device } from "react-native-ble-plx";
 import {
   BLE_ATT_OVERHEAD,
   BLE_CHUNK_DELAY_MS,
+  BLE_COMPAT_BELOW_ANDROID_API,
+  BLE_COMPAT_CHUNK_DELAY_MS,
+  BLE_COMPAT_CHUNK_SIZE,
+  BLE_PREFERRED_WRITE_CHARACTERISTICS,
   BLE_CONNECT_TIMEOUT_MS,
   BLE_DEFAULT_CHUNK_SIZE,
   BLE_REQUESTED_MTU,
@@ -26,9 +30,13 @@ import {
 interface WriteTarget {
   serviceUUID: string;
   characteristicUUID: string;
-  withResponse: boolean;
+  supportsWithResponse: boolean;
+  supportsWithoutResponse: boolean;
   chunkSize: number;
 }
+
+const PREFERRED_CHARACTERISTICS = new Set<string>(BLE_PREFERRED_WRITE_CHARACTERISTICS);
+const compatByDefault = Platform.OS === "android" && Number(Platform.Version) < BLE_COMPAT_BELOW_ANDROID_API;
 
 const isWeb = Platform.OS === "web";
 const isSupported = Platform.OS === "android" || Platform.OS === "ios" || (isWeb && isWebBluetoothAvailable());
@@ -37,6 +45,19 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Erro desconhecido de Bluetooth";
+}
+
+function bluetoothStateMessage(state: string): string {
+  switch (state) {
+    case "Unsupported":
+      return "Este aparelho não suporta Bluetooth LE (BLE), que a impressora usa. Aparelhos antigos só têm Bluetooth clássico.";
+    case "Unauthorized":
+      return "O app não tem permissão de Bluetooth. Libere nas configurações do aparelho.";
+    case "PoweredOff":
+      return "Bluetooth desligado. Ative e tente novamente.";
+    default:
+      return `Bluetooth indisponível (estado: ${state}).`;
+  }
 }
 
 async function requestAndroidPermissions(): Promise<boolean> {
@@ -55,13 +76,17 @@ async function findWriteTarget(device: Device): Promise<Omit<WriteTarget, "chunk
 
   for (const service of prioritizeServices(services)) {
     const characteristics: Characteristic[] = await service.characteristics();
+    const writables = characteristics.filter((c) => c.isWritableWithoutResponse || c.isWritableWithResponse);
     const writable =
-      characteristics.find((c) => c.isWritableWithoutResponse) ?? characteristics.find((c) => c.isWritableWithResponse);
+      writables.find((c) => PREFERRED_CHARACTERISTICS.has(c.uuid.toLowerCase())) ??
+      writables.find((c) => c.isWritableWithoutResponse) ??
+      writables[0];
     if (writable) {
       return {
         serviceUUID: service.uuid,
         characteristicUUID: writable.uuid,
-        withResponse: !writable.isWritableWithoutResponse,
+        supportsWithResponse: writable.isWritableWithResponse,
+        supportsWithoutResponse: writable.isWritableWithoutResponse,
       };
     }
   }
@@ -79,6 +104,9 @@ export function useBluetoothPrinter() {
   const targetRef = useRef<WriteTarget | null>(null);
   const scanTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const disconnectSubRef = useRef<{ remove: () => void } | null>(null);
+  const [compatMode, setCompatModeState] = useState(compatByDefault);
+  const [connectionInfo, setConnectionInfo] = useState<string | null>(null);
+  const compatRef = useRef(compatByDefault);
   const webLinkRef = useRef<WebPrinterLink | null>(null);
   const webDevicesRef = useRef(new Map<string, WebBluetoothDevice>());
 
@@ -133,8 +161,9 @@ export function useBluetoothPrinter() {
     let manager: BleManager;
     try {
       manager = getManager();
-      if ((await manager.state()) !== "PoweredOn") {
-        setError("Bluetooth desligado. Ative e tente novamente.");
+      const state = await manager.state();
+      if (state !== "PoweredOn") {
+        setError(bluetoothStateMessage(state));
         return;
       }
     } catch (e) {
@@ -170,6 +199,7 @@ export function useBluetoothPrinter() {
     webLinkRef.current?.close();
     webLinkRef.current = null;
     setConnectedDevice(null);
+    setConnectionInfo(null);
     setStatus("idle");
     if (device) await device.cancelConnection().catch(() => undefined);
   }, []);
@@ -215,10 +245,16 @@ export function useBluetoothPrinter() {
 
         deviceRef.current = device;
         targetRef.current = { ...writeTarget, chunkSize };
+        setConnectionInfo(
+          `escrita ${writeTarget.characteristicUUID.slice(0, 8)}… (${
+            writeTarget.supportsWithoutResponse ? "sem resposta" : "com resposta"
+          }${writeTarget.supportsWithoutResponse && writeTarget.supportsWithResponse ? " + com resposta" : ""}), bloco ${chunkSize}B`,
+        );
         disconnectSubRef.current = device.onDisconnected(() => {
           deviceRef.current = null;
           targetRef.current = null;
           setConnectedDevice(null);
+          setConnectionInfo(null);
           setStatus("idle");
         });
         setConnectedDevice(target);
@@ -250,13 +286,22 @@ export function useBluetoothPrinter() {
     }
 
     if (!device || !target) throw new Error("Impressora não conectada.");
-    for (const part of chunkBytes(payload, target.chunkSize)) {
+
+    const compat = compatRef.current;
+    const chunkSize = compat ? BLE_COMPAT_CHUNK_SIZE : target.chunkSize;
+    // normal: prefere sem resposta (rápido); compatível: prefere com resposta (o ack controla o fluxo)
+    const withResponse = compat
+      ? target.supportsWithResponse
+      : !target.supportsWithoutResponse && target.supportsWithResponse;
+    const delayMs = compat ? BLE_COMPAT_CHUNK_DELAY_MS : BLE_CHUNK_DELAY_MS;
+
+    for (const part of chunkBytes(payload, chunkSize)) {
       const value = toBase64(part);
-      if (target.withResponse) {
+      if (withResponse) {
         await device.writeCharacteristicWithResponseForService(target.serviceUUID, target.characteristicUUID, value);
       } else {
         await device.writeCharacteristicWithoutResponseForService(target.serviceUUID, target.characteristicUUID, value);
-        await sleep(BLE_CHUNK_DELAY_MS);
+        await sleep(delayMs);
       }
     }
   }, []);
@@ -280,6 +325,12 @@ export function useBluetoothPrinter() {
     connectedDevice,
     error,
     isConnected: status === "connected",
+    compatMode,
+    setCompatMode: (value: boolean) => {
+      compatRef.current = value;
+      setCompatModeState(value);
+    },
+    connectionInfo,
     startScan,
     stopScan,
     connect,

@@ -33,7 +33,7 @@ app/index.tsx → GameScreen
       │
       ├── Header: Stepper (nº jogadores, vida inicial) + Sortear 1º jogador + Novo jogo
       ├── PlayerGrid → PlayerCard (por jogador)
-      │        └── Modais: CommanderDamageTracker | CounterTracker | ManaTracker | ColorSwatchPicker
+      │        └── Menu ⋯ (PopperMenu) → Modais: CommanderDamageTracker | CounterTracker | ManaTracker | ColorSwatchPicker
       └── CardSearchLauncher (FAB) → busca Scryfall → TokenCarousel → impressão térmica
                         └── PrinterPicker (modal de scan/seleção Bluetooth)
 ```

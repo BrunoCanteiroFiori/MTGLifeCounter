@@ -22,6 +22,24 @@ export const BLE_DEFAULT_CHUNK_SIZE = 20;
 export const BLE_ATT_OVERHEAD = 3;
 export const BLE_CHUNK_DELAY_MS = 15;
 
+/**
+ * Modo compatível (aparelhos Android antigos): pacotes de 20 bytes cabem no MTU mínimo do BLE (23) mesmo se a
+ * negociação de MTU mentir, e a escrita com resposta (quando a characteristic aceita) controla o fluxo.
+ */
+export const BLE_COMPAT_CHUNK_SIZE = 20;
+export const BLE_COMPAT_CHUNK_DELAY_MS = 40;
+/** Android abaixo dessa API (10) liga o modo compatível por padrão. */
+export const BLE_COMPAT_BELOW_ANDROID_API = 29;
+
+/** Characteristics de escrita conhecidas de impressoras térmicas; têm preferência sobre outras graváveis do mesmo serviço. */
+export const BLE_PREFERRED_WRITE_CHARACTERISTICS = [
+  "49535343-8841-43f4-a8d4-ecbe34729bb3",
+  "0000ff02-0000-1000-8000-00805f9b34fb",
+  "0000ffe1-0000-1000-8000-00805f9b34fb",
+  "00002af1-0000-1000-8000-00805f9b34fb",
+  "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f",
+] as const;
+
 export const FEED_LINES_AFTER_PRINT = 3;
 
 /** Outros serviços BLE comuns em impressoras térmicas genéricas. O Web Bluetooth só enxerga serviços declarados de antemão. */

@@ -97,22 +97,19 @@ export const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
   },
-  iconRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
+  menuBtn: {
+    width: 36,
+    height: 36,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.12)",
+    marginLeft: spacing.xs,
   },
-  iconText: {
+  menuIcon: {
+    color: colors.text,
     fontSize: fontSize.lg,
+    fontWeight: "800",
   },
   modalBackdrop: {
     flex: 1,

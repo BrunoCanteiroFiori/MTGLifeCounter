@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
-import { fetchImageDataUri } from "@/utils/scryfallImage";
+import { downloadImageToCache } from "@/utils/scryfallImage";
 
 interface ScryfallImageState {
-  /** URI exibível: a própria URL no web; data URI baixada via fetch no nativo. Null enquanto carrega ou se falhar. */
+  /** URI exibível: a própria URL no web; arquivo local no cache do app no nativo. Null enquanto carrega ou se falhar. */
   uri: string | null;
   /** Mensagem do erro de download, quando falhou. */
   error: string | null;
@@ -19,7 +19,7 @@ export function useScryfallImageUri(url: string | null): ScryfallImageState {
   useEffect(() => {
     if (isWeb || !url) return;
     let cancelled = false;
-    fetchImageDataUri(url)
+    downloadImageToCache(url)
       .then((uri) => {
         if (!cancelled) setLoaded({ url, uri });
       })

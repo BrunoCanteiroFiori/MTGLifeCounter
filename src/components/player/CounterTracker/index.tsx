@@ -2,11 +2,10 @@ import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
 import { Stepper } from "@/components/common/Stepper";
+import { LETHAL_POISON } from "@/constants/defaults";
 import { colors } from "@/constants/theme";
 import { styles } from "./styles";
 import { CounterTrackerProps } from "./types";
-
-const LETHAL_POISON = 10;
 
 export function CounterTracker({
   poison,

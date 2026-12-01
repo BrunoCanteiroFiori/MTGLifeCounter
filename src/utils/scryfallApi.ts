@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 
+import { TRANSLATED_FILLER_WORDS } from "@/constants/mtgDictionary";
 import { CardSearchResult, ScryfallCard } from "@/types/scryfall";
 import { ParsedCardQuery, parseCardQuery } from "@/utils/queryParser";
 import { translateToEnglish } from "@/utils/translate";
@@ -21,15 +22,17 @@ export const SCRYFALL_IMAGE_HEADERS: Record<string, string> = isWeb
   ? {}
   : { "User-Agent": NATIVE_USER_AGENT, Accept: "image/*,*/*;q=0.8" };
 
-/** Source de <Image> pra imagem do Scryfall; headers só no nativo (no web forçariam fetch/CORS). */
-export function scryfallImageSource(uri: string): { uri: string; headers?: Record<string, string> } {
-  return isWeb ? { uri } : { uri, headers: SCRYFALL_IMAGE_HEADERS };
-}
-
 export function extractImageUrl(card: ScryfallCard): string | null {
   if (card.image_uris?.normal) return card.image_uris.normal;
   if (card.card_faces?.[0]?.image_uris?.normal) return card.card_faces[0].image_uris.normal;
   return null;
+}
+
+/** Imagem de maior resolução (672x936) pra impressão: mais pixels de origem = redução mais nítida. Cai pra `normal`. */
+export function extractPrintImageUrl(card: ScryfallCard): string | null {
+  if (card.image_uris?.large) return card.image_uris.large;
+  if (card.card_faces?.[0]?.image_uris?.large) return card.card_faces[0].image_uris.large;
+  return extractImageUrl(card);
 }
 
 export function extractThumbnailUrl(card: ScryfallCard): string | null {
@@ -68,46 +71,65 @@ interface Attempt {
   score: number;
 }
 
+interface TypeVariant {
+  clause: string;
+  specificity: number;
+  priority: number;
+}
+
+function typeClause(type: string): string {
+  return `type:"${type}"`;
+}
+
 /**
- * Monta as tentativas de query, da mais específica pra mais frouxa.
- * Quando existem tipos reconhecidos no dicionário (tokenTypes), a busca
- * fica travada em `type:"X"` — nunca cai pro texto livre (que casa contra
- * oracle text e gera falsos positivos, ex: "tesouro" achando um dinossauro).
+ * Variações da parte "o que é o token" da query, da mais específica pra mais frouxa.
+ * Quando existem tipos reconhecidos no dicionário (tokenTypes), a busca fica
+ * travada em `type:"X"`, nunca cai pro texto livre (que casa contra oracle text
+ * e gera falsos positivos). Ordem: tipos + palavra traduzida que sobrou ("elfo
+ * druida" -> Elf + Druid) > todos os tipos juntos (AND) > qualquer um dos tipos
+ * (OR, pra combinações que não existem como token, ex: "elfo humano").
  * Texto livre só entra quando NENHUM tipo foi reconhecido (nome próprio).
  */
+function buildTypeVariants(tokenTypes: string[], extraTypes: string[], nameCandidates: string[]): TypeVariant[] {
+  const variants: TypeVariant[] = [];
+
+  if (tokenTypes.length > 0) {
+    if (extraTypes.length > 0) {
+      const allTypes = [...tokenTypes, ...extraTypes];
+      variants.push({ clause: allTypes.map(typeClause).join(" "), specificity: allTypes.length * 1.5, priority: 0 });
+    }
+    variants.push({ clause: tokenTypes.map(typeClause).join(" "), specificity: tokenTypes.length * 1.5, priority: 0 });
+    if (tokenTypes.length > 1) {
+      variants.push({ clause: `(${tokenTypes.map(typeClause).join(" or ")})`, specificity: 0.5, priority: 0 });
+    }
+  } else {
+    nameCandidates.forEach((term, index) => {
+      variants.push({ clause: typeClause(term), specificity: 1.5, priority: index });
+      variants.push({ clause: `"${term}"`, specificity: 1, priority: index });
+    });
+  }
+  if (variants.length === 0) {
+    variants.push({ clause: "", specificity: 0, priority: 0 });
+  }
+  return variants;
+}
+
+/** Monta as tentativas de query (tipo x P/T x keywords) ordenadas por score, da mais específica pra mais frouxa. */
 function buildAttempts(
-  tokenTypes: string[],
-  nameCandidates: string[],
+  typeVariants: TypeVariant[],
   power: number | null,
   toughness: number | null,
   keywords: string[]
 ): Attempt[] {
-  type NameVariant = { clause: string; specificity: number; priority: number };
-
-  const nameVariants: NameVariant[] = [];
-
-  if (tokenTypes.length > 0) {
-    const clause = tokenTypes.map((t) => `type:"${t}"`).join(" ");
-    nameVariants.push({ clause, specificity: tokenTypes.length * 1.5, priority: 0 });
-  } else {
-    nameCandidates.forEach((term, index) => {
-      nameVariants.push({ clause: `type:"${term}"`, specificity: 1.5, priority: index });
-      nameVariants.push({ clause: `"${term}"`, specificity: 1, priority: index });
-    });
-  }
-  if (nameVariants.length === 0) {
-    nameVariants.push({ clause: "", specificity: 0, priority: 0 });
-  }
-
   const ptOptions = power !== null ? [true, false] : [false];
   const kwOptions = keywords.length > 0 ? [true, false] : [false];
 
   const attempts: Attempt[] = [];
-  for (const nameVariant of nameVariants) {
+  for (const typeVariant of typeVariants) {
     for (const includePT of ptOptions) {
       for (const includeKw of kwOptions) {
         const parts = ["is:token"];
-        if (nameVariant.clause) parts.push(nameVariant.clause);
+        if (typeVariant.clause) parts.push(typeVariant.clause);
         if (includePT) {
           parts.push(`power=${power}`);
           if (toughness !== null) parts.push(`toughness=${toughness}`);
@@ -116,7 +138,7 @@ function buildAttempts(
           for (const k of keywords) parts.push(k.includes(" ") ? `keyword:"${k}"` : `keyword:${k}`);
         }
         const score =
-          nameVariant.specificity + (includePT ? 1 : 0) + (includeKw ? 1 : 0) - nameVariant.priority * 0.01;
+          typeVariant.specificity + (includePT ? 1 : 0) + (includeKw ? 1 : 0) - typeVariant.priority * 0.01;
         attempts.push({ query: parts.join(" "), score });
       }
     }
@@ -137,12 +159,70 @@ async function resolveNameCandidates(parsed: ParsedCardQuery): Promise<string[]>
 }
 
 /**
+ * Quando já há tipo reconhecido mas sobrou palavra fora do dicionário ("elfo druida"),
+ * traduz o que sobrou e usa cada palavra como subtipo extra ("Druid"). Se a palavra
+ * não for subtipo de verdade, a tentativa só volta vazia e a busca segue sem ela.
+ */
+async function resolveExtraTypes(parsed: ParsedCardQuery): Promise<string[]> {
+  if (parsed.tokenTypes.length === 0 || !parsed.leftoverText) return [];
+  const translated = await translateToEnglish(parsed.leftoverText);
+  const knownTypes = parsed.tokenTypes.map((type) => type.toLowerCase());
+  const words = translated
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => /^[a-z]{3,}$/.test(word))
+    .filter((word) => !TRANSLATED_FILLER_WORDS.includes(word) && !knownTypes.includes(word))
+    .map((word) => word[0].toUpperCase() + word.slice(1));
+  return dedupeCaseInsensitive(words);
+}
+
+function subtypesOf(typeLine: string): string[] {
+  const [, subtypes = ""] = typeLine.split("—");
+  return subtypes.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/**
+ * Pontua o quanto a carta casa com os tipos pedidos. O que conta é a FACE DA FRENTE,
+ * que é a imagem exibida e impressa: "Dinosaur // Treasure" tem Treasure só no verso
+ * e por isso fica atrás do token "Treasure" comum (era o dinossauro que aparecia
+ * primeiro ao buscar "tesouro", já que o Scryfall ordena por nome).
+ */
+function scoreCardForTypes(card: ScryfallCard, wantedTypes: string[]): number {
+  const wanted = wantedTypes.map((type) => type.toLowerCase());
+  const frontTypeLine = card.card_faces?.[0]?.type_line ?? card.type_line?.split("//")[0] ?? "";
+  const frontSubtypes = subtypesOf(frontTypeLine);
+  const matchedCount = wanted.filter((type) => frontSubtypes.includes(type)).length;
+
+  let score = matchedCount * 10;
+  const isExactType =
+    matchedCount > 0 && frontSubtypes.length === matchedCount && frontSubtypes.every((type) => wanted.includes(type));
+  if (isExactType) score += 5;
+  // token genérico (nome = tipo, ex: "Human") antes de token com nome próprio ("Arco-Flagellant")
+  const frontName = (card.card_faces?.[0]?.name ?? card.name).toLowerCase();
+  if (frontName === frontSubtypes.join(" ")) score += 2;
+  if (!card.card_faces || card.card_faces.length < 2) score += 3;
+  if (/legendary/i.test(frontTypeLine)) score -= 2;
+  if (!/token/i.test(frontTypeLine)) score -= 5;
+  return score;
+}
+
+/** Reordena (de forma estável) pondo primeiro as cartas cuja face da frente melhor casa com os tipos pedidos. */
+export function rankCardsByTypes(cards: ScryfallCard[], wantedTypes: string[]): ScryfallCard[] {
+  if (wantedTypes.length === 0) return cards;
+  return cards
+    .map((card, index) => ({ card, index, score: scoreCardForTypes(card, wantedTypes) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((entry) => entry.card);
+}
+
+/**
  * Busca somente cartas do tipo TOKEN (is:token). Extrai poder/resistência,
  * habilidades (em português ou inglês) e tipos (inclusive compostos, ex:
  * "elfo cavaleiro" -> Elf + Knight) da fala/texto, e tenta a query do
  * Scryfall mais específica possível, relaxando progressivamente até achar
- * candidatos. Retorna todos os candidatos da tentativa vencedora (não só o
- * primeiro) para permitir desambiguação quando há mais de um resultado.
+ * candidatos. Retorna os candidatos da tentativa vencedora (não só o
+ * primeiro), ranqueados pelo tipo da face da frente, para permitir
+ * desambiguação quando há mais de um resultado.
  */
 export async function searchCardSmart(
   rawQuery: string
@@ -153,14 +233,17 @@ export async function searchCardSmart(
   }
 
   const parsed = parseCardQuery(trimmed);
-  const nameCandidates = await resolveNameCandidates(parsed);
+  const [nameCandidates, extraTypes] = await Promise.all([resolveNameCandidates(parsed), resolveExtraTypes(parsed)]);
 
-  const attempts = buildAttempts(parsed.tokenTypes, nameCandidates, parsed.power, parsed.toughness, parsed.keywords);
+  const typeVariants = buildTypeVariants(parsed.tokenTypes, extraTypes, nameCandidates);
+  const attempts = buildAttempts(typeVariants, parsed.power, parsed.toughness, parsed.keywords);
+  const wantedTypes = [...parsed.tokenTypes, ...extraTypes];
 
   for (const attempt of attempts) {
     const cards = await searchScryfall(attempt.query);
     if (cards.length > 0) {
-      return { cards: cards.slice(0, MAX_CANDIDATES), error: null, queryUsed: attempt.query };
+      const ranked = rankCardsByTypes(cards, wantedTypes);
+      return { cards: ranked.slice(0, MAX_CANDIDATES), error: null, queryUsed: attempt.query };
     }
   }
 

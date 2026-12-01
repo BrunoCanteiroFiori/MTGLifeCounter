@@ -2,11 +2,10 @@ import React from "react";
 import { View, Text } from "react-native";
 
 import { Stepper } from "@/components/common/Stepper";
+import { LETHAL_COMMANDER_DAMAGE } from "@/constants/defaults";
 import { colors } from "@/constants/theme";
 import { styles } from "./styles";
 import { CommanderDamageTrackerProps } from "./types";
-
-const LETHAL_COMMANDER_DAMAGE = 21;
 
 export function CommanderDamageTracker({ opponents, onAdjust }: CommanderDamageTrackerProps) {
   return (

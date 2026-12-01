@@ -15,7 +15,7 @@ import { useGameConfig } from "@/hooks/useGameConfig";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
-import { isEliminated } from "@/utils/players";
+import { getClockwiseOpponents, isEliminated } from "@/utils/players";
 import { styles } from "./styles";
 
 export function GameScreen() {
@@ -29,9 +29,11 @@ export function GameScreen() {
   const insets = useSafeAreaInsets();
 
   const opponentsOf = (player: Player) =>
-    state.players
-      .filter((p) => p.id !== player.id)
-      .map((p) => ({ id: p.id, name: p.name, damage: player.commanderDamage[p.id] ?? 0 }));
+    getClockwiseOpponents(state.players, player.id).map((p) => ({
+      id: p.id,
+      name: p.name,
+      damage: player.commanderDamage[p.id] ?? 0,
+    }));
 
   return (
     <View

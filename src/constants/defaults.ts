@@ -11,9 +11,17 @@ export const MAX_PLAYERS = 8;
 /** Dano de comandante de um único oponente a partir do qual o jogador é eliminado. */
 export const LETHAL_COMMANDER_DAMAGE = 21;
 
+/** Marcadores de veneno a partir dos quais o jogador é eliminado. */
+export const LETHAL_POISON = 10;
+
 export const EMPTY_MANA_POOL: ManaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
 
 export const LIFE_TAP_STEP = 1;
 export const LIFE_HOLD_STEP = 10;
 export const HOLD_START_DELAY_MS = 350;
-export const HOLD_REPEAT_INTERVAL_MS = 250;
+/** Segurando +/−, repete o passo de 10 a cada 1s (ganhar e perder vida). */
+export const HOLD_REPEAT_INTERVAL_MS = 1000;
+
+/** Quanto tempo o indicador de variação de vida fica na tela depois de soltar o botão, e a frequência de atualização do contador. */
+export const LIFE_CHANGE_DISPLAY_MS = 10000;
+export const LIFE_CHANGE_TICK_MS = 100;

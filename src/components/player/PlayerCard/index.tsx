@@ -1,17 +1,26 @@
 import { BlurView } from "expo-blur";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
+import { PopperMenu } from "@/components/common/PopperMenu";
 import { CommanderDamageTracker } from "@/components/player/CommanderDamageTracker";
 import { ColorSwatchPicker } from "@/components/player/ColorSwatchPicker";
 import { CounterTracker } from "@/components/player/CounterTracker";
 import { LifeCounter } from "@/components/player/LifeCounter";
 import { ManaTracker } from "@/components/player/ManaTracker";
 import { formatMinutesSeconds } from "@/utils/formatTime";
+import { PopperRect } from "@/utils/popperPosition";
 import { styles } from "./styles";
 import { PlayerCardProps } from "./types";
 
 type ModalKind = "commander" | "counters" | "mana" | "color" | null;
+
+const MENU_ITEMS: { key: Exclude<ModalKind, null>; label: string; icon: string }[] = [
+  { key: "commander", label: "Dano de comandante", icon: "⚔️" },
+  { key: "counters", label: "Contadores", icon: "☠️" },
+  { key: "mana", label: "Mana", icon: "💧" },
+  { key: "color", label: "Cor do jogador", icon: "🎨" },
+];
 
 const MODAL_TITLES: Record<Exclude<ModalKind, null>, string> = {
   commander: "Dano de comandante",
@@ -42,6 +51,21 @@ export function PlayerCard({
   onRemoveCounter,
 }: PlayerCardProps) {
   const [openModal, setOpenModal] = useState<ModalKind>(null);
+  const [menuAnchor, setMenuAnchor] = useState<PopperRect | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<View>(null);
+
+  const handleOpenMenu = () => {
+    menuButtonRef.current?.measureInWindow((x, y, width, height) => {
+      setMenuAnchor({ x, y, width, height });
+      setMenuOpen(true);
+    });
+  };
+
+  const handleSelectMenuItem = (key: Exclude<ModalKind, null>) => {
+    setMenuOpen(false);
+    setOpenModal(key);
+  };
 
   return (
     <View
@@ -56,6 +80,9 @@ export function PlayerCard({
         <View style={styles.header}>
           <TextInput style={styles.nameInput} value={player.name} onChangeText={onRenamePlayer} />
           {isFirstPlayer ? <Text style={styles.firstPlayerBadge}>👑</Text> : null}
+          <Pressable ref={menuButtonRef} style={styles.menuBtn} onPress={handleOpenMenu} hitSlop={8}>
+            <Text style={styles.menuIcon}>⋯</Text>
+          </Pressable>
         </View>
 
         {isActiveTurn ? (
@@ -72,21 +99,6 @@ export function PlayerCard({
             onDecrement={(n) => onAdjustLife(-n)}
           />
         </View>
-
-        <View style={styles.iconRow}>
-          <Pressable style={styles.iconBtn} onPress={() => setOpenModal("commander")}>
-            <Text style={styles.iconText}>⚔️</Text>
-          </Pressable>
-          <Pressable style={styles.iconBtn} onPress={() => setOpenModal("counters")}>
-            <Text style={styles.iconText}>☠️</Text>
-          </Pressable>
-          <Pressable style={styles.iconBtn} onPress={() => setOpenModal("mana")}>
-            <Text style={styles.iconText}>💧</Text>
-          </Pressable>
-          <Pressable style={styles.iconBtn} onPress={() => setOpenModal("color")}>
-            <Text style={styles.iconText}>🎨</Text>
-          </Pressable>
-        </View>
       </View>
 
       {isSpinHighlight ? (
@@ -102,6 +114,14 @@ export function PlayerCard({
           <Text style={styles.eliminatedText}>ELIMINADO</Text>
         </View>
       ) : null}
+
+      <PopperMenu
+        visible={menuOpen}
+        anchor={menuAnchor}
+        items={MENU_ITEMS}
+        onSelect={handleSelectMenuItem}
+        onClose={() => setMenuOpen(false)}
+      />
 
       <Modal
         visible={openModal !== null}

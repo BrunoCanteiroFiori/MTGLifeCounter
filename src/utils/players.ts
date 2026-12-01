@@ -1,4 +1,4 @@
-import { EMPTY_MANA_POOL, LETHAL_COMMANDER_DAMAGE } from "@/constants/defaults";
+import { EMPTY_MANA_POOL, LETHAL_COMMANDER_DAMAGE, LETHAL_POISON } from "@/constants/defaults";
 import { PLAYER_COLUMN_LAYOUT, PLAYER_ROW_LAYOUT } from "@/constants/layout";
 import { PLAYER_COLOR_PALETTE } from "@/constants/theme";
 import { Player } from "@/types/game";
@@ -29,9 +29,10 @@ export function pickRandomPlayerId(players: Player[]): string | null {
   return players[Math.floor(Math.random() * players.length)].id;
 }
 
-/** Eliminado com vida em 0 ou menos, ou com dano letal de comandante (21+) de um único oponente. */
+/** Eliminado com vida em 0 ou menos, 10+ marcadores de veneno, ou dano letal de comandante (21+) de um único oponente. */
 export function isEliminated(player: Player): boolean {
   if (player.life <= 0) return true;
+  if (player.poison >= LETHAL_POISON) return true;
   return Object.values(player.commanderDamage).some((damage) => damage >= LETHAL_COMMANDER_DAMAGE);
 }
 
@@ -56,6 +57,17 @@ export function getSeatOrder(players: Player[]): Player[] {
 
   const [topRow, bottomRow] = rows;
   return [...topRow, ...[...bottomRow].reverse()];
+}
+
+/**
+ * Oponentes de `playerId` em sentido horário, começando pelo jogador sentado logo depois dele
+ * e terminando no que está logo antes (o próprio jogador não entra).
+ */
+export function getClockwiseOpponents(players: Player[], playerId: string): Player[] {
+  const seatOrder = getSeatOrder(players);
+  const index = seatOrder.findIndex((p) => p.id === playerId);
+  if (index < 0) return seatOrder.filter((p) => p.id !== playerId);
+  return [...seatOrder.slice(index + 1), ...seatOrder.slice(0, index)];
 }
 
 /**

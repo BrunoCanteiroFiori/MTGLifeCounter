@@ -38,7 +38,10 @@ export function PrinterPicker({ visible, status, devices, error, onScan, onSelec
               </Pressable>
             ))}
             {!isScanning && devices.length === 0 && !error && (
-              <Text style={styles.hint}>Ligue a impressora e toque em Procurar.</Text>
+              <Text style={styles.hint}>
+                Ligue a impressora e toque em Procurar. No Android 11 ou anterior, a Localização do aparelho precisa
+                estar ligada para o Bluetooth achar dispositivos.
+              </Text>
             )}
           </ScrollView>
 

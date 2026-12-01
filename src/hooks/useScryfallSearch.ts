@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { DEFAULT_PRINTER_WIDTH, PrinterWidth } from "@/constants/printer";
 import { convertCardForPrint } from "@/utils/imageProcessing";
-import { extractImageUrl, searchCardSmart } from "@/utils/scryfallApi";
+import { extractPrintImageUrl, searchCardSmart } from "@/utils/scryfallApi";
 import { isSpeechAvailable, SpeechModule, useSpeechEvent } from "@/utils/speechRecognition";
 
 export interface PrintPreview {
@@ -88,7 +88,7 @@ export function useScryfallSearch(sendToPrinter: (bytes: Uint8Array) => Promise<
   const selectedCard = results?.cards[selectedIndex] ?? null;
 
   const confirmPrint = useCallback(async () => {
-    const imageUrl = selectedCard ? extractImageUrl(selectedCard) : null;
+    const imageUrl = selectedCard ? extractPrintImageUrl(selectedCard) : null;
     if (!imageUrl || isConfirmingRef.current) return;
     isConfirmingRef.current = true;
     setIsPrinting(true);
