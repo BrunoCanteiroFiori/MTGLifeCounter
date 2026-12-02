@@ -126,7 +126,7 @@ Outros containers no mesmo servidor não atrapalham: o MTG usa nome próprio (`m
 
 As portas 80/443 só podem ser de um proxy por vez. Em vez de dividir o Caddy da Essenza, dá pra pausar a Essenza e deixar o MTG com o próprio Caddy, e voltar quando quiser. Nada é apagado: containers, banco e certificados da Essenza ficam guardados.
 
-Uma vez: na pasta do MTG no servidor (`DEPLOY_PATH`, ex.: `/opt/mtg-life-counter`), copie `.env.example` pra `.env` e preencha `DOMAIN` (o IP `137.131.246.109`, ou `mtg.137-131-246-109.sslip.io`, ou um domínio) e `ACME_EMAIL`.
+O `.env` do servidor é **gerado pelo deploy** a partir do GitHub (Settings > Secrets and variables > Actions), então não precisa editar nada lá: variable `MTG_DOMAIN` (o IP `137.131.246.109`, ou `mtg.137-131-246-109.sslip.io`, ou um domínio), secret `MTG_ACME_EMAIL` (e-mail do Let's Encrypt) e, opcional, variable `MTG_PORT` (padrão 8090). O `.env` anterior fica em `.env.anterior`. Sem `MTG_DOMAIN`, o deploy mantém o `.env` que já estiver lá (dá pra criar à mão a partir do `.env.example`).
 
 ```bash
 cd /opt/mtg-life-counter
@@ -163,6 +163,8 @@ O bloco herda as opções globais de lá (`cert_issuer` com perfil `shortlived`)
 | `DEPLOY_SSH_KEY` (ou `SSH_PRIVATE_KEY`) | sim | chave privada SSH desse usuário |
 | `DEPLOY_PORT` (ou `SSH_PORT`) | não | porta SSH (padrão 22) |
 | `DEPLOY_PATH` | não | pasta do `docker-compose.yml` no servidor (padrão `~/mtg-life-counter`; também aceito como *variable*) |
+
+Variables e secrets do `.env` do servidor: `MTG_DOMAIN` (variable), `MTG_ACME_EMAIL` (secret), `MTG_PORT` (variable, opcional); o deploy grava o `.env` a cada execução.
 
 Variables opcionais (aba *Variables*): `DEPLOY_WITH_CADDY=true` só se o servidor não tiver proxy próprio e for usar o Caddy deste projeto; `MTG_PROXY_NETWORK` com a rede Docker do proxy de outro projeto, quando ele roda em container.
 

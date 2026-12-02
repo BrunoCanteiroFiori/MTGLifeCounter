@@ -92,6 +92,33 @@ jobs:
           strip_components: 0
           target: ${{ env.DEPLOY_DIR }}
 
+      # o .env do servidor é gerado a cada deploy a partir das variables/secrets do repositório (nada é editado à mão lá);
+      # sem MTG_DOMAIN configurado, mantém o .env que já existir no servidor
+      - name: Gerar o .env do servidor
+        if: env.HAS_SERVER == 'true'
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST || secrets.SSH_HOST }}
+          username: ${{ secrets.DEPLOY_USER || secrets.SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.DEPLOY_PORT || secrets.SSH_PORT || 22 }}
+          envs: DEPLOY_DIR,MTG_DOMAIN,MTG_ACME_EMAIL,MTG_PORT
+          script: |
+            set -e
+            cd "$DEPLOY_DIR"
+            if [ -z "$MTG_DOMAIN" ]; then echo "MTG_DOMAIN não configurado: mantendo o .env atual"; exit 0; fi
+            if [ -z "$MTG_ACME_EMAIL" ]; then echo "Defina o secret MTG_ACME_EMAIL (e-mail do Let's Encrypt)"; exit 1; fi
+            if [ -f .env ]; then cp -p .env .env.anterior; fi
+            umask 077
+            printf "DOMAIN=%s\nACME_EMAIL=%s\nMTG_PORT=%s\n" "$MTG_DOMAIN" "$MTG_ACME_EMAIL" "${MTG_PORT:-8090}" > .env.novo
+            mv .env.novo .env
+            echo ".env gerado (DOMAIN=$MTG_DOMAIN)"
+        env:
+          DEPLOY_DIR: ${{ env.DEPLOY_DIR }}
+          MTG_DOMAIN: ${{ vars.MTG_DOMAIN }}
+          MTG_ACME_EMAIL: ${{ secrets.MTG_ACME_EMAIL || vars.MTG_ACME_EMAIL }}
+          MTG_PORT: ${{ vars.MTG_PORT }}
+
       - name: docker compose pull && up
         if: env.HAS_SERVER == 'true'
         uses: appleboy/ssh-action@v1
