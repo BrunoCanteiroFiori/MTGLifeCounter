@@ -7,13 +7,19 @@ app/
   _layout.tsx         # GestureHandlerRootView > SafeAreaProvider > GameProvider > Stack (1 rota)
   index.tsx            # renderiza GameScreen
 
+public/              # manifest.webmanifest, ícones e index.html (template do Expo pro web, com as meta tags de PWA)
+web/sw.template.js   # service worker; o build preenche versão e lista de arquivos
+scripts/             # build-web.mjs (expo export + sw.js) e serve-web.mjs (teste local de dist/)
+
 src/
   components/
     common/             # UI genérica, sem domínio MTG
       Button/
       SegmentedControl/
       Stepper/
-      PopperMenu/       # menu flutuante ancorado num botão (Modal transparente + posição calculada)
+      RotatedView/      # gira o conteúdo em 0/90/180/270° (troca largura/altura em 90/270)
+    game/               # UI de domínio "partida"
+      NewGameModal/     # novo jogo: nº de jogadores, vida inicial e iniciais de cada assento
     player/             # UI de domínio "jogador"
       ColorSwatchPicker/
       CommanderDamageTracker/
@@ -21,7 +27,10 @@ src/
       LifeCounter/
       LifeChangeIndicator/ # variação de vida (+/−) translúcida com barra e segundos restantes
       ManaTracker/
-      PlayerCard/       # nome + botão ⋯ (PopperMenu) que abre os trackers em modais
+      PlayerCard/       # painel com swipe: página de vida (iniciais, botão de turno, vida) e de contadores (PlayerExtras); modais girados
+      PlayerExtras/     # página de contadores: dano de comandante, veneno, contadores, atalhos (contador, mana, cor)
+      CounterChip/      # contador compacto em pílula (rótulo, −, valor, +)
+      TurnButton/       # botão grande de passar turno com turno e cronômetro
       PlayerGrid/        # layout responsivo da grade de PlayerCard
     search/             # UI de domínio "busca de token"
       CardSearchLauncher/  # FAB + modal de busca + fluxo de impressão (compõe useBluetoothPrinter + useScryfallSearch)
@@ -33,11 +42,15 @@ src/
     GameScreen/         # única screen; orquestra hooks + Context
 
   hooks/
+    useAppUpdate.ts        # web: registra o service worker e recarrega quando sai versão nova (se não houver partida)
+    useKeyboardInset.ts    # altura coberta pelo teclado virtual (visualViewport no web), pra subir modais
     useGameConfig.ts       # config global (jogadores, vida inicial, 1º jogador, reset)
-    usePlayerActions.ts    # mutações por jogador (vida, nome, cor, dano cmd, veneno, mana, contadores)
+    usePlayerActions.ts    # mutações por jogador (vida, cor, dano cmd, veneno, mana, contadores)
     useTurn.ts             # jogador ativo, turno, avançar turno
     useElapsedSeconds.ts   # cronômetro do turno atual
     useFirstPlayerSpin.ts  # animação de sorteio do 1º jogador
+    useElementSize.ts      # tamanho de uma View (onLayout + remedida ao mudar a janela)
+    usePanelSwipe.ts       # swipe entre as páginas do card (PanResponder + Animated), no eixo do painel girado
     useHoldRepeat.ts       # toque = tapStep, segurar = holdStep repetido até soltar (handlers pra Pressable)
     useLifeChangeIndicator.ts # variação de vida acumulada + contagem de 10s após soltar o botão
     useImmersiveMode.ts    # Android: esconde barra de navegação (reaplica ao voltar pro app)
@@ -65,7 +78,8 @@ src/
     mtgDictionary.ts        # dicionário PT->termos Scryfall (números, keywords, tipos de criatura)
 
   utils/
-    players.ts             # createPlayer(s), pickRandomPlayerId, getSeatOrder (puro)
+    serviceWorker.ts            # registro do service worker e checagem de versão nova (só no build web de produção)
+    players.ts             # createPlayer(s), normalizeInitials, pickRandomPlayerId, getSeatOrder, getSeatRotations, toPanelAxes (puro)
     formatTime.ts           # formatMinutesSeconds
     scryfallApi.ts           # searchCardSmart, extractImageUrl/ThumbnailUrl (chama API Scryfall)
     queryParser.ts           # parseCardQuery — extrai P/T, keywords, tipo de fala/texto PT/EN
@@ -76,8 +90,8 @@ src/
     chunkBytes.ts               # chunkBytes — fatia Uint8Array em pedaços de tamanho fixo (puro)
     carouselScroll.ts           # calculateCenteredScrollOffset — offset pra centralizar o item selecionado (limitado às pontas)
     scryfallImage.ts            # downloadImageToCache / clearImageCache — pasta temporária `scryfall-images` no cache do app (expo-file-system)
+    gameProgress.ts             # isGameInProgress — partida em andamento (pede confirmação antes de novo jogo)
     lifeFont.ts                 # calculateLifeFontSize — fonte da vida que cabe na caixa (largura x altura)
-    popperPosition.ts           # calculatePopperPosition — posição do menu (abaixo/acima do botão, limitado à janela)
     png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas
 ```
 

@@ -9,9 +9,6 @@ export function usePlayerActions() {
     adjustLife: (playerId: string, delta: number) =>
       dispatch({ type: "ADJUST_LIFE", playerId, delta }),
 
-    renamePlayer: (playerId: string, name: string) =>
-      dispatch({ type: "RENAME_PLAYER", playerId, name }),
-
     setPlayerColor: (playerId: string, color: string) =>
       dispatch({ type: "SET_PLAYER_COLOR", playerId, color }),
 

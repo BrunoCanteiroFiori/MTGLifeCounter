@@ -32,7 +32,12 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./public/icons/favicon-48.png",
+      "name": "MTG Life Counter",
+      "shortName": "MTG Life",
+      "themeColor": "#0B0B10",
+      "backgroundColor": "#0B0B10",
+      "output": "single"
     },
     "plugins": [
       "expo-router",

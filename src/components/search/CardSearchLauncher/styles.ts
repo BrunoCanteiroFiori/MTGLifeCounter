@@ -1,28 +1,58 @@
-import { Platform, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
+import { SEARCH_FAB_GAP, SEARCH_FAB_SIZE } from "@/constants/layout";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 export const styles = StyleSheet.create({
-  fab: {
-    width: 64,
-    height: 64,
+  // recorte circular nos cantos dos painéis: fundo da tela + a mesma borda fina dos cards, sem sombra
+  fabCutout: {
+    width: SEARCH_FAB_SIZE,
+    height: SEARCH_FAB_SIZE,
     borderRadius: radius.full,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.panelBorder,
     alignItems: "center",
     justifyContent: "center",
-    ...Platform.select({
-      web: { boxShadow: "0 4px 12px rgba(0,0,0,0.4)" },
-      default: {
-        shadowColor: "#000",
-        shadowOpacity: 0.4,
-        shadowRadius: 8,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 6,
-      },
-    }),
   },
-  fabIcon: {
-    fontSize: fontSize.xxl,
+  // botão no mesmo nível dos painéis: chapado, só um contorno claro por dentro; lupa desenhada com Views
+  fab: {
+    width: SEARCH_FAB_SIZE - SEARCH_FAB_GAP * 2,
+    height: SEARCH_FAB_SIZE - SEARCH_FAB_GAP * 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.22)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fabPressed: {
+    transform: [{ scale: 0.92 }],
+    backgroundColor: colors.primaryPressed,
+  },
+  searchIcon: {
+    width: 26,
+    height: 26,
+  },
+  searchLens: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: 19,
+    height: 19,
+    borderRadius: radius.full,
+    borderWidth: 3,
+    borderColor: colors.text,
+  },
+  searchHandle: {
+    position: "absolute",
+    right: 0,
+    bottom: 4,
+    width: 11,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.text,
+    transform: [{ rotate: "45deg" }],
   },
   modalBackdrop: {
     flex: 1,
@@ -34,6 +64,7 @@ export const styles = StyleSheet.create({
   modalCard: {
     width: "100%",
     maxWidth: 420,
+    maxHeight: "100%",
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.lg,

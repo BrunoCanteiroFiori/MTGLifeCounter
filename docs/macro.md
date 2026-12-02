@@ -31,14 +31,20 @@ app/_layout.tsx (GameProvider)
       ▼
 app/index.tsx → GameScreen
       │
-      ├── Header: Stepper (nº jogadores, vida inicial) + Sortear 1º jogador + Novo jogo
+      ├── Header: Sortear 1º jogador + Novo jogo (abre NewGameModal: nº jogadores, vida inicial, iniciais)
       ├── PlayerGrid → PlayerCard (por jogador)
-      │        └── Menu ⋯ (PopperMenu) → Modais: CommanderDamageTracker | CounterTracker | ManaTracker | ColorSwatchPicker
+      │        ├── (girado pra quem senta daquele lado, via RotatedView)
+      │        ├── página da vida: iniciais, TurnButton, LifeCounter
+      │        └── swipe pra direita → PlayerExtras: CommanderDamageTracker, veneno/contadores → Modais: CounterTracker | ManaTracker | ColorSwatchPicker
       └── CardSearchLauncher (FAB) → busca Scryfall → TokenCarousel → impressão térmica
                         └── PrinterPicker (modal de scan/seleção Bluetooth)
 ```
 
-Não existe tela de setup separada: configuração (nº jogadores, vida inicial) e jogo convivem na mesma `GameScreen`, via `useGameConfig`. Isso diverge da regra 5 de "Fluxo de configuração inicial → jogo" do `CLAUDE.md`, que previa telas separadas.
+A configuração (nº jogadores, vida inicial, iniciais) fica no modal `NewGameModal`, que abre ao iniciar o app e no botão "Novo jogo", sobre a própria `GameScreen` (não é uma rota separada, como a regra 5 do `CLAUDE.md` previa).
+
+## Distribuição
+
+O alvo é a **web como PWA**: `npm run build:web` gera `dist/` pra subir em qualquer servidor estático com HTTPS; o usuário instala pelo navegador (ícone de instalar da barra de endereço ou menu do Chrome/Edge no Android/PC, "Adicionar à Tela de Início" no iPhone) e o app se atualiza sozinho a cada deploy (service worker). Não usa mais Expo Go nem development build (`expo-dev-client` removido). Detalhes em [deploy-web.md](deploy-web.md).
 
 ## Limites conhecidos
 

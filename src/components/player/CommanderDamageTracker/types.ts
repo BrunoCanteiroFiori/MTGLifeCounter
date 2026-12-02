@@ -1,6 +1,7 @@
 export interface CommanderOpponent {
   id: string;
   name: string;
+  color: string;
   damage: number;
 }
 

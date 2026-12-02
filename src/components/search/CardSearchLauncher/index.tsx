@@ -12,6 +12,8 @@ import {
   TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO,
 } from "@/constants/layout";
 import { PRINTER_WIDTHS } from "@/constants/printer";
+import { spacing } from "@/constants/theme";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useResponsive } from "@/hooks/useResponsive";
 import { useBluetoothPrinter } from "@/hooks/useBluetoothPrinter";
 import { useScryfallSearch } from "@/hooks/useScryfallSearch";
@@ -28,6 +30,8 @@ export function CardSearchLauncher() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const printer = useBluetoothPrinter();
   const { height, isLandscape } = useResponsive();
+  // teclado aberto: o modal de busca sobe e encolhe pra caber na área visível acima dele
+  const keyboardInset = useKeyboardInset();
   const imageMaxHeight = isLandscape
     ? height - TOKEN_LANDSCAPE_RESERVED_HEIGHT
     : height * TOKEN_PORTRAIT_IMAGE_HEIGHT_RATIO;
@@ -128,12 +132,27 @@ export function CardSearchLauncher() {
 
   return (
     <>
-      <Pressable style={styles.fab} onPress={() => setModalOpen(true)}>
-        <Text style={styles.fabIcon}>🔍</Text>
-      </Pressable>
+      {/* recorte na cor do fundo, com a mesma borda dos painéis: o botão parece encaixado entre eles, não por cima */}
+      <View style={styles.fabCutout}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Buscar token"
+          hitSlop={6}
+          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+          onPress={() => setModalOpen(true)}
+        >
+          <View style={styles.searchIcon} pointerEvents="none">
+            <View style={styles.searchLens} />
+            <View style={styles.searchHandle} />
+          </View>
+        </Pressable>
+      </View>
 
       <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setModalOpen(false)}>
+        <Pressable
+          style={[styles.modalBackdrop, { paddingBottom: spacing.xl + keyboardInset }]}
+          onPress={() => setModalOpen(false)}
+        >
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.modalTitle}>Buscar carta</Text>
 
@@ -159,7 +178,7 @@ export function CardSearchLauncher() {
 
             <Text style={styles.hint}>
               {!isSpeechAvailable
-                ? "Voz indisponível neste ambiente (Expo Go/Web) — digite o nome da carta"
+                ? "Voz indisponível neste navegador — digite o nome da carta"
                 : isListening
                   ? "Ouvindo... fale o nome da carta"
                   : "Digite ou fale o nome da carta"}

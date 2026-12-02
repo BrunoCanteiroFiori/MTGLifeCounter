@@ -1,15 +1,19 @@
-import { DEFAULT_CONFIG } from "@/constants/defaults";
+import { DEFAULT_CONFIG, EMPTY_MANA_POOL } from "@/constants/defaults";
 import { GameState, ManaColor } from "@/types/game";
-import { createPlayer, createPlayers, getSeatOrder, nextActivePlayerId, passesRoundStart } from "@/utils/players";
+import {
+  createPlayer,
+  createPlayers,
+  getSeatOrder,
+  nextActivePlayerId,
+  normalizeInitials,
+  passesRoundStart,
+} from "@/utils/players";
 
 export type GameAction =
-  | { type: "SET_PLAYER_COUNT"; count: number }
-  | { type: "SET_INITIAL_LIFE"; life: number }
+  | { type: "START_NEW_GAME"; playerCount: number; initialLife: number; initials: string[] }
   | { type: "SET_PLAYER_COLOR"; playerId: string; color: string }
   | { type: "SET_FIRST_PLAYER"; playerId: string | null }
   | { type: "ADVANCE_TURN" }
-  | { type: "RESET_GAME" }
-  | { type: "RENAME_PLAYER"; playerId: string; name: string }
   | { type: "ADJUST_LIFE"; playerId: string; delta: number }
   | { type: "ADJUST_COMMANDER_DAMAGE"; playerId: string; fromPlayerId: string; delta: number }
   | { type: "ADJUST_POISON"; playerId: string; delta: number }
@@ -47,27 +51,26 @@ function resizePlayers(players: GameState["players"], count: number, initialLife
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
-    case "SET_PLAYER_COUNT": {
-      const players = resizePlayers(state.players, action.count, state.config.initialLife);
-      const firstPlayerId = players.some((p) => p.id === state.firstPlayerId) ? state.firstPlayerId : null;
-      const currentTurnPlayerId = players.some((p) => p.id === state.currentTurnPlayerId)
-        ? state.currentTurnPlayerId
-        : null;
+    case "START_NEW_GAME": {
+      // ajusta os assentos, aplica as iniciais e zera a partida (quem continua mantém id e cor)
+      const players = resizePlayers(state.players, action.playerCount, action.initialLife).map((p, index) => ({
+        ...p,
+        name: normalizeInitials(action.initials[index] ?? "", index),
+        life: action.initialLife,
+        poison: 0,
+        mana: { ...EMPTY_MANA_POOL },
+        commanderDamage: {},
+        customCounters: [],
+      }));
       return {
-        ...state,
-        config: { ...state.config, playerCount: action.count },
+        config: { playerCount: action.playerCount, initialLife: action.initialLife },
         players,
-        firstPlayerId,
-        currentTurnPlayerId,
+        firstPlayerId: null,
+        currentTurnPlayerId: null,
+        turnStartedAt: null,
+        turnNumber: 0,
       };
     }
-
-    case "SET_INITIAL_LIFE":
-      return {
-        ...state,
-        config: { ...state.config, initialLife: action.life },
-        players: state.players.map((p) => ({ ...p, life: action.life })),
-      };
 
     case "SET_PLAYER_COLOR":
       return mapPlayer(state, action.playerId, (p) => ({ ...p, color: action.color }));
@@ -101,26 +104,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case "RESET_GAME":
-      return {
-        ...state,
-        players: state.players.map((p) => ({
-          ...p,
-          life: state.config.initialLife,
-          poison: 0,
-          mana: { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 },
-          commanderDamage: {},
-          customCounters: [],
-        })),
-        firstPlayerId: null,
-        currentTurnPlayerId: null,
-        turnStartedAt: null,
-        turnNumber: 0,
-      };
-
-    case "RENAME_PLAYER":
-      return mapPlayer(state, action.playerId, (p) => ({ ...p, name: action.name }));
-
     case "ADJUST_LIFE":
       return mapPlayer(state, action.playerId, (p) => ({ ...p, life: p.life + action.delta }));
 
@@ -150,7 +133,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case "RESET_MANA":
       return mapPlayer(state, action.playerId, (p) => ({
         ...p,
-        mana: { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 },
+        mana: { ...EMPTY_MANA_POOL },
       }));
 
     case "ADD_CUSTOM_COUNTER":

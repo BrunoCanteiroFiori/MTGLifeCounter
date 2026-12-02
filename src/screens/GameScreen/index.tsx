@@ -1,39 +1,55 @@
-import React from "react";
-import { Text, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/common/Button";
-import { Stepper } from "@/components/common/Stepper";
+import { NewGameModal } from "@/components/game/NewGameModal";
 import { PlayerCard } from "@/components/player/PlayerCard";
 import { PlayerGrid } from "@/components/player/PlayerGrid";
 import { CardSearchLauncher } from "@/components/search/CardSearchLauncher";
-import { MAX_PLAYERS, MIN_PLAYERS } from "@/constants/defaults";
 import { useGameContext } from "@/context/GameContext";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { useFirstPlayerSpin } from "@/hooks/useFirstPlayerSpin";
+import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useGameConfig } from "@/hooks/useGameConfig";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
-import { getClockwiseOpponents, isEliminated } from "@/utils/players";
+import { isGameInProgress } from "@/utils/gameProgress";
+import { defaultInitials, getClockwiseOpponents, getSearchFabLeft, isEliminated } from "@/utils/players";
 import { styles } from "./styles";
 
 export function GameScreen() {
   const { state } = useGameContext();
-  const { config, firstPlayerId, setPlayerCount, setInitialLife, setFirstPlayer, resetGame } =
-    useGameConfig();
+  const { config, firstPlayerId, startNewGame, setFirstPlayer } = useGameConfig();
   const actions = usePlayerActions();
   const { isSpinning, highlightId, spin } = useFirstPlayerSpin(setFirstPlayer);
   const { currentTurnPlayerId, turnStartedAt, turnNumber, advanceTurn } = useTurn();
   const elapsedSeconds = useElapsedSeconds(turnStartedAt);
   const insets = useSafeAreaInsets();
+  // abrir o app já é começar um jogo: pede as iniciais logo de cara
+  const [newGameOpen, setNewGameOpen] = useState(true);
+  // barra do topo escondível pra dar mais área aos painéis; um botãozinho no canto traz de volta
+  const [headerHidden, setHeaderHidden] = useState(false);
 
   const opponentsOf = (player: Player) =>
-    getClockwiseOpponents(state.players, player.id).map((p) => ({
-      id: p.id,
-      name: p.name,
-      damage: player.commanderDamage[p.id] ?? 0,
+    getClockwiseOpponents(state.players, player.id).map((opponent) => ({
+      id: opponent.id,
+      name: opponent.name,
+      color: opponent.color,
+      damage: player.commanderDamage[opponent.id] ?? 0,
     }));
+
+  // iniciais padrão (J1, J2...) não são pré-preenchidas: aparecem só como dica no campo
+  const seats = state.players.map((player, index) => ({
+    initials: player.name === defaultInitials(index) ? "" : player.name,
+    color: player.color,
+  }));
+
+  // versão nova do app web só recarrega sozinha se nada se perder: sem partida, sem iniciais digitadas e sem a tela de novo jogo aberta
+  const hasCustomInitials = seats.some((seat) => seat.initials !== "");
+  const gameInProgress = isGameInProgress(state);
+  const { updateReady, applyUpdate } = useAppUpdate(!newGameOpen && !hasCustomInitials && !gameInProgress);
 
   return (
     <View
@@ -42,47 +58,59 @@ export function GameScreen() {
         { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
       ]}
     >
-      <View style={styles.header}>
-        <Text style={styles.title}>MTG Life Counter</Text>
+      {headerHidden ? null : (
+        <View style={styles.header}>
+          <Text style={styles.title}>
+            MTG <Text style={styles.titleAccent}>Life</Text>
+          </Text>
 
-        <View style={styles.configRow}>
-          <Stepper
-            label="Jogadores"
-            size="sm"
-            value={config.playerCount}
-            min={MIN_PLAYERS}
-            max={MAX_PLAYERS}
-            onIncrement={() => setPlayerCount(Math.min(MAX_PLAYERS, config.playerCount + 1))}
-            onDecrement={() => setPlayerCount(Math.max(MIN_PLAYERS, config.playerCount - 1))}
-          />
-          <Stepper
-            label="Vida inicial"
-            size="sm"
-            value={config.initialLife}
-            min={1}
-            onIncrement={() => setInitialLife(config.initialLife + 5)}
-            onDecrement={() => setInitialLife(Math.max(1, config.initialLife - 5))}
-          />
+          <View style={styles.headerButtons}>
+            {updateReady ? <Button variant="secondary" label="⟳ Atualizar" onPress={applyUpdate} /> : null}
+            <Button
+              variant="secondary"
+              label={isSpinning ? "Sorteando..." : "🎲 Sortear 1º"}
+              // sortear só antes de começar: com partida rolando (vida mexida, turno já sorteado...) fica travado
+              disabled={isSpinning || gameInProgress}
+              onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
+            />
+            <Button variant="primary" label="Novo jogo" onPress={() => setNewGameOpen(true)} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Esconder a barra do topo"
+              hitSlop={8}
+              style={({ pressed }) => [styles.headerToggle, pressed && styles.headerTogglePressed]}
+              onPress={() => setHeaderHidden(true)}
+            >
+              <Text style={styles.headerToggleText}>⌃</Text>
+            </Pressable>
+          </View>
         </View>
-
-        <View style={styles.headerButtons}>
-          <Button
-            variant="secondary"
-            label={isSpinning ? "Sorteando..." : "Sortear 1º jogador"}
-            disabled={isSpinning}
-            onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
-          />
-          <Button variant="ghost" label="Novo jogo" onPress={resetGame} />
-        </View>
-      </View>
+      )}
 
       <View style={styles.gridWrapper}>
+        {headerHidden ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mostrar a barra do topo"
+            hitSlop={8}
+            // na mesma divisa de colunas do botão de busca: cai no vão entre painéis, não em cima de um
+            style={({ pressed }) => [
+              styles.headerShow,
+              { left: `${getSearchFabLeft(state.players.length) * 100}%` },
+              pressed && styles.headerTogglePressed,
+            ]}
+            onPress={() => setHeaderHidden(false)}
+          >
+            <Text style={[styles.headerToggleText, styles.headerShowText, updateReady && styles.headerToggleAlert]}>▾</Text>
+          </Pressable>
+        ) : null}
         <PlayerGrid
           players={state.players}
-          renderCard={(player) => (
+          renderCard={(player, rotation) => (
             <PlayerCard
               player={player}
               opponents={opponentsOf(player)}
+              rotation={rotation}
               isFirstPlayer={player.id === firstPlayerId}
               isSpinHighlight={isSpinning && player.id === highlightId}
               isActiveTurn={player.id === currentTurnPlayerId}
@@ -91,7 +119,6 @@ export function GameScreen() {
               turnSeconds={elapsedSeconds}
               onAdvanceTurn={advanceTurn}
               onAdjustLife={(delta) => actions.adjustLife(player.id, delta)}
-              onRenamePlayer={(name) => actions.renamePlayer(player.id, name)}
               onSetColor={(color) => actions.setPlayerColor(player.id, color)}
               onAdjustCommanderDamage={(fromId, delta) =>
                 actions.adjustCommanderDamage(player.id, fromId, delta)
@@ -108,10 +135,29 @@ export function GameScreen() {
           )}
         />
 
-        <View style={[styles.fabCenter, { pointerEvents: "box-none" }]}>
+        <View
+          style={[
+            styles.fabCenter,
+            { left: `${getSearchFabLeft(state.players.length) * 100}%`, pointerEvents: "box-none" },
+          ]}
+        >
           <CardSearchLauncher />
         </View>
       </View>
+
+      {newGameOpen ? (
+        <NewGameModal
+          playerCount={config.playerCount}
+          initialLife={config.initialLife}
+          seats={seats}
+          gameInProgress={gameInProgress}
+          onCancel={() => setNewGameOpen(false)}
+          onConfirm={(playerCount, initialLife, initials) => {
+            startNewGame(playerCount, initialLife, initials);
+            setNewGameOpen(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

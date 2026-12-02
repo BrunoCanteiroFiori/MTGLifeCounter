@@ -1,6 +1,7 @@
 import { StyleSheet } from "react-native";
 
-import { colors, fontSize, spacing } from "@/constants/theme";
+import { SEARCH_FAB_SIZE } from "@/constants/layout";
+import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 export const styles = StyleSheet.create({
   screen: {
@@ -12,33 +13,76 @@ export const styles = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+    gap: spacing.sm,
   },
   title: {
     color: colors.text,
-    fontWeight: "700",
+    fontWeight: "900",
     fontSize: fontSize.lg,
+    letterSpacing: 1,
   },
-  configRow: {
-    flexDirection: "row",
-    gap: spacing.lg,
+  titleAccent: {
+    color: colors.accent,
   },
   headerButtons: {
     flexDirection: "row",
     gap: spacing.sm,
   },
+  headerToggle: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceAlt,
+  },
+  // versão nova pronta com a barra escondida: a setinha fica dourada pra chamar atenção
+  headerToggleAlert: {
+    color: colors.accent,
+  },
+  headerTogglePressed: {
+    opacity: 0.7,
+  },
+  headerToggleText: {
+    color: colors.text,
+    fontSize: fontSize.lg,
+    fontWeight: "800",
+  },
+  // com a barra escondida: botãozinho discreto no canto de cima, por cima dos painéis
+  headerShowText: {
+    fontSize: fontSize.md,
+    lineHeight: fontSize.md + 2,
+  },
+  headerShow: {
+    position: "absolute",
+    top: 0,
+    left: "50%",
+    marginLeft: -24,
+    width: 48,
+    height: 24,
+    borderBottomLeftRadius: radius.md,
+    borderBottomRightRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderTopWidth: 0,
+    borderColor: colors.panelBorder,
+    zIndex: 20,
+  },
   gridWrapper: {
     flex: 1,
     position: "relative",
+    padding: spacing.xs,
   },
   fabCenter: {
     position: "absolute",
     top: "50%",
     left: "50%",
-    marginLeft: -32,
-    marginTop: -32,
+    marginLeft: -SEARCH_FAB_SIZE / 2,
+    marginTop: -SEARCH_FAB_SIZE / 2,
   },
 });

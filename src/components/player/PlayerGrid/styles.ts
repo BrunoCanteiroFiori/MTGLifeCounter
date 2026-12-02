@@ -15,6 +15,9 @@ export const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 0,
   },
+  noPadding: {
+    padding: 0,
+  },
   cell: {
     flex: 1,
     padding: spacing.xs,

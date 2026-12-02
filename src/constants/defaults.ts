@@ -8,6 +8,11 @@ export const DEFAULT_CONFIG: GameConfig = {
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
 
+/** Passo do ajuste de vida inicial na tela de novo jogo. */
+export const INITIAL_LIFE_STEP = 5;
+/** Máximo de letras nas iniciais do jogador. */
+export const INITIALS_MAX_LENGTH = 3;
+
 /** Dano de comandante de um único oponente a partir do qual o jogador é eliminado. */
 export const LETHAL_COMMANDER_DAMAGE = 21;
 

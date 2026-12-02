@@ -1,5 +1,5 @@
-import { EMPTY_MANA_POOL, LETHAL_COMMANDER_DAMAGE, LETHAL_POISON } from "@/constants/defaults";
-import { PLAYER_COLUMN_LAYOUT, PLAYER_ROW_LAYOUT } from "@/constants/layout";
+import { EMPTY_MANA_POOL, INITIALS_MAX_LENGTH, LETHAL_COMMANDER_DAMAGE, LETHAL_POISON } from "@/constants/defaults";
+import { PLAYER_COLUMN_LAYOUT, PLAYER_ROW_LAYOUT, SeatRotation } from "@/constants/layout";
 import { PLAYER_COLOR_PALETTE } from "@/constants/theme";
 import { Player } from "@/types/game";
 
@@ -7,10 +7,21 @@ export function colorForIndex(index: number): string {
   return PLAYER_COLOR_PALETTE[index % PLAYER_COLOR_PALETTE.length];
 }
 
+/** Iniciais padrão do assento (J1, J2...), usadas quando o jogador não informa as dele. */
+export function defaultInitials(index: number): string {
+  return `J${index + 1}`;
+}
+
+/** Iniciais em maiúsculas, sem espaços e com no máximo INITIALS_MAX_LENGTH caracteres; vazio vira o padrão do assento. */
+export function normalizeInitials(text: string, index: number): string {
+  const initials = text.replace(/\s+/g, "").toUpperCase().slice(0, INITIALS_MAX_LENGTH);
+  return initials || defaultInitials(index);
+}
+
 export function createPlayer(index: number, initialLife: number): Player {
   return {
     id: `player-${index}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    name: `Jogador ${index + 1}`,
+    name: defaultInitials(index),
     life: initialLife,
     color: colorForIndex(index),
     commanderDamage: {},
@@ -100,4 +111,56 @@ export function nextActivePlayerId(seatOrder: Player[], fromId: string): string 
     if (!isEliminated(candidate)) return candidate.id;
   }
   return null;
+}
+
+/**
+ * Rotação de cada assento (índice do array de jogadores) para o painel ficar de frente pra quem
+ * está sentado naquele lado da mesa, com o aparelho deitado no centro:
+ * - layouts em linhas: linha de cima 180°, linha de baixo 0°;
+ * - layouts em colunas: coluna com um só jogador na ponta esquerda 90°, na ponta direita 270°;
+ *   colunas com dois jogadores: o de cima 180°, o de baixo 0°.
+ */
+export function getSeatRotations(playerCount: number): SeatRotation[] {
+  const rotations: SeatRotation[] = Array.from({ length: playerCount }, () => 0);
+  const columns = PLAYER_COLUMN_LAYOUT[playerCount];
+
+  if (columns) {
+    columns.forEach((seatIndexes, columnIndex) => {
+      if (seatIndexes.length === 1) {
+        rotations[seatIndexes[0]] = columnIndex === 0 ? 90 : 270;
+        return;
+      }
+      seatIndexes.forEach((seatIndex, position) => {
+        rotations[seatIndex] = position === 0 ? 180 : 0;
+      });
+    });
+    return rotations;
+  }
+
+  const rowSizes = PLAYER_ROW_LAYOUT[playerCount] ?? [playerCount];
+  if (rowSizes.length < 2) return rotations;
+  for (let seatIndex = 0; seatIndex < rowSizes[0]; seatIndex++) rotations[seatIndex] = 180;
+  return rotations;
+}
+
+/**
+ * Converte um deslocamento na tela (dx, dy) para os eixos do painel girado em `rotation` graus
+ * (sentido horário): `x` é o "pra direita" e `y` o "pra baixo" de quem está de frente pro painel.
+ */
+export function toPanelAxes(dx: number, dy: number, rotation: SeatRotation): { x: number; y: number } {
+  const radians = (rotation * Math.PI) / 180;
+  const cos = Math.round(Math.cos(radians));
+  const sin = Math.round(Math.sin(radians));
+  return { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
+}
+
+/**
+ * Posição horizontal (fração da largura da grade) do botão de busca: sempre no encontro de colunas,
+ * onde só ficam cantos de painéis, longe das iniciais (que ficam no centro de cada painel).
+ * Em linhas é o meio; em colunas, a divisa depois da metade das colunas (ex.: 5 jogadores = 2/3).
+ */
+export function getSearchFabLeft(playerCount: number): number {
+  const columns = PLAYER_COLUMN_LAYOUT[playerCount];
+  if (!columns) return 0.5;
+  return Math.ceil(columns.length / 2) / columns.length;
 }

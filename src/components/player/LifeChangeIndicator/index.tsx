@@ -4,12 +4,12 @@ import { Text, View } from "react-native";
 import { BAR_FULL_WIDTH, styles } from "./styles";
 import { LifeChangeIndicatorProps } from "./types";
 
-export function LifeChangeIndicator({ delta, remainingMs, totalMs }: LifeChangeIndicatorProps) {
+export function LifeChangeIndicator({ delta, remainingMs, totalMs, style }: LifeChangeIndicatorProps) {
   const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
   const secondsLeft = Math.ceil(remainingMs / 1000);
 
   return (
-    <View style={styles.container} pointerEvents="none">
+    <View style={[styles.container, style]} pointerEvents="none">
       <Text numberOfLines={1} style={[styles.delta, delta > 0 && styles.gain, delta < 0 && styles.loss]}>
         {sign}
         {Math.abs(delta)}

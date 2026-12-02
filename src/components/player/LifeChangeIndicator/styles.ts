@@ -4,6 +4,10 @@ import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 const BAR_WIDTH = 40;
 const BAR_HEIGHT = 3;
+/** Altura fixa do indicador; o LifeCounter reserva essa faixa pra vida não passar por cima dele. */
+export const LIFE_CHANGE_INDICATOR_HEIGHT = 44;
+/** Largura usada quando o indicador vai ao lado do número (caixa larga e baixa, ex: painel deitado em retrato). */
+export const LIFE_CHANGE_INDICATOR_WIDTH = 52;
 
 export const styles = StyleSheet.create({
   container: {
@@ -11,7 +15,9 @@ export const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    height: LIFE_CHANGE_INDICATOR_HEIGHT,
     alignItems: "center",
+    justifyContent: "center",
     gap: 2,
     opacity: 0.6,
   },
