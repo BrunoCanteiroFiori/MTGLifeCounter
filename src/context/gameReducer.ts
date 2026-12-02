@@ -1,5 +1,5 @@
 import { DEFAULT_CONFIG, EMPTY_MANA_POOL } from "@/constants/defaults";
-import { GameState, ManaColor } from "@/types/game";
+import { CommanderArt, GameState, MAX_COMMANDERS, ManaColor } from "@/types/game";
 import {
   createPlayer,
   createPlayers,
@@ -12,10 +12,12 @@ import {
 export type GameAction =
   | { type: "START_NEW_GAME"; playerCount: number; initialLife: number; initials: string[] }
   | { type: "SET_PLAYER_COLOR"; playerId: string; color: string }
+  | { type: "SET_COMMANDER_ARTS"; playerId: string; arts: CommanderArt[] }
+  | { type: "RESTORE_COMMANDER_ARTS"; artsBySeat: CommanderArt[][] }
   | { type: "SET_FIRST_PLAYER"; playerId: string | null }
   | { type: "ADVANCE_TURN" }
   | { type: "ADJUST_LIFE"; playerId: string; delta: number }
-  | { type: "ADJUST_COMMANDER_DAMAGE"; playerId: string; fromPlayerId: string; delta: number }
+  | { type: "ADJUST_COMMANDER_DAMAGE"; playerId: string; sourceId: string; delta: number }
   | { type: "ADJUST_POISON"; playerId: string; delta: number }
   | { type: "ADJUST_MANA"; playerId: string; color: ManaColor; delta: number }
   | { type: "RESET_MANA"; playerId: string }
@@ -75,6 +77,21 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case "SET_PLAYER_COLOR":
       return mapPlayer(state, action.playerId, (p) => ({ ...p, color: action.color }));
 
+    case "SET_COMMANDER_ARTS":
+      return mapPlayer(state, action.playerId, (p) => ({ ...p, commanderArts: action.arts.slice(0, MAX_COMMANDERS) }));
+
+    case "RESTORE_COMMANDER_ARTS": {
+      // só preenche assento que nunca teve arte definida; escolha (ou remoção) feita na sessão prevalece
+      let changed = false;
+      const players = state.players.map((p, index) => {
+        const saved = action.artsBySeat[index];
+        if (p.commanderArts !== undefined || !saved || saved.length === 0) return p;
+        changed = true;
+        return { ...p, commanderArts: saved.slice(0, MAX_COMMANDERS) };
+      });
+      return changed ? { ...state, players } : state;
+    }
+
     case "SET_FIRST_PLAYER":
       // sortear o 1º jogador já inicia o turno (e o timer) nele, sentido horário a partir daqui
       return action.playerId
@@ -109,12 +126,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case "ADJUST_COMMANDER_DAMAGE":
       return mapPlayer(state, action.playerId, (p) => {
-        const current = p.commanderDamage[action.fromPlayerId] ?? 0;
+        const current = p.commanderDamage[action.sourceId] ?? 0;
         const next = Math.max(0, current + action.delta);
         return {
           ...p,
           life: p.life - action.delta,
-          commanderDamage: { ...p.commanderDamage, [action.fromPlayerId]: next },
+          commanderDamage: { ...p.commanderDamage, [action.sourceId]: next },
         };
       });
 

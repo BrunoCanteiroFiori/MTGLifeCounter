@@ -16,7 +16,13 @@ import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
 import { isGameInProgress } from "@/utils/gameProgress";
-import { defaultInitials, getClockwiseOpponents, getSearchFabLeft, isEliminated } from "@/utils/players";
+import {
+  commanderDamageSources,
+  defaultInitials,
+  getClockwiseOpponents,
+  getSearchFabLeft,
+  isEliminated,
+} from "@/utils/players";
 import { styles } from "./styles";
 
 export function GameScreen() {
@@ -37,7 +43,7 @@ export function GameScreen() {
       id: opponent.id,
       name: opponent.name,
       color: opponent.color,
-      damage: player.commanderDamage[opponent.id] ?? 0,
+      commanders: commanderDamageSources(player, opponent),
     }));
 
   // iniciais padrão (J1, J2...) não são pré-preenchidas: aparecem só como dica no campo
@@ -120,8 +126,9 @@ export function GameScreen() {
               onAdvanceTurn={advanceTurn}
               onAdjustLife={(delta) => actions.adjustLife(player.id, delta)}
               onSetColor={(color) => actions.setPlayerColor(player.id, color)}
-              onAdjustCommanderDamage={(fromId, delta) =>
-                actions.adjustCommanderDamage(player.id, fromId, delta)
+              onSetCommanderArts={(arts) => actions.setCommanderArts(player.id, arts)}
+              onAdjustCommanderDamage={(sourceId, delta) =>
+                actions.adjustCommanderDamage(player.id, sourceId, delta)
               }
               onAdjustPoison={(delta) => actions.adjustPoison(player.id, delta)}
               onAdjustMana={(color, delta) => actions.adjustMana(player.id, color, delta)}

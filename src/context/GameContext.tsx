@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useReducer } from "react";
 
 import { GameAction, gameReducer, initialGameState } from "./gameReducer";
+import { useCommanderArtPersistence } from "@/hooks/useCommanderArtPersistence";
 import { GameState } from "@/types/game";
 
 interface GameContextValue {
@@ -12,6 +13,7 @@ const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(gameReducer, initialGameState);
+  useCommanderArtPersistence(state.players, dispatch);
 
   return <GameContext.Provider value={{ state, dispatch }}>{children}</GameContext.Provider>;
 }

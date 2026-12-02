@@ -1,5 +1,5 @@
 import { useGameContext } from "@/context/GameContext";
-import { ManaColor } from "@/types/game";
+import { CommanderArt, ManaColor } from "@/types/game";
 
 /** Ações de mutação de estado de um jogador, isoladas do shape do reducer. */
 export function usePlayerActions() {
@@ -12,8 +12,11 @@ export function usePlayerActions() {
     setPlayerColor: (playerId: string, color: string) =>
       dispatch({ type: "SET_PLAYER_COLOR", playerId, color }),
 
-    adjustCommanderDamage: (playerId: string, fromPlayerId: string, delta: number) =>
-      dispatch({ type: "ADJUST_COMMANDER_DAMAGE", playerId, fromPlayerId, delta }),
+    setCommanderArts: (playerId: string, arts: CommanderArt[]) =>
+      dispatch({ type: "SET_COMMANDER_ARTS", playerId, arts }),
+
+    adjustCommanderDamage: (playerId: string, sourceId: string, delta: number) =>
+      dispatch({ type: "ADJUST_COMMANDER_DAMAGE", playerId, sourceId, delta }),
 
     adjustPoison: (playerId: string, delta: number) =>
       dispatch({ type: "ADJUST_POISON", playerId, delta }),

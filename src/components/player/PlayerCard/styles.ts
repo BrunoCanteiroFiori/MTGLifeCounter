@@ -24,6 +24,9 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.panelBorder,
   },
+  cardWithArt: {
+    borderWidth: 2,
+  },
   cardActiveTurn: {
     borderWidth: 3,
     borderColor: colors.accent,
@@ -35,6 +38,9 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.panelScrim,
     overflow: "hidden",
+  },
+  scrimWithArt: {
+    backgroundColor: colors.panelScrimArt,
   },
   pager: {
     flex: 1,

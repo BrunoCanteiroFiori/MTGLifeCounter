@@ -10,16 +10,32 @@ export interface CustomCounter {
   value: number;
 }
 
+/** Arte do commander usada de fundo no painel do jogador. */
+export interface CommanderArt {
+  cardName: string;
+  /** recorte só da ilustração (art_crop do Scryfall) */
+  artUrl: string;
+  artist: string | null;
+}
+
+/** Máximo de commanders por jogador (commander + partner). */
+export const MAX_COMMANDERS = 2;
+
 export interface Player {
   id: string;
   name: string;
   life: number;
   color: string;
-  /** dano de commander recebido, chaveado pelo id do jogador adversário */
+  /** dano de commander recebido, por commander de origem: id do adversário, ou `<id>:partner` (ver commanderSourceId) */
   commanderDamage: Record<string, number>;
   poison: number;
   mana: ManaPool;
   customCounters: CustomCounter[];
+  /**
+   * Artes do commander de fundo: uma, ou duas com partner (Partner, Friends Forever, Background...).
+   * undefined = nunca escolhidas neste assento (podem ser restauradas do armazenamento); [] = removidas pelo jogador.
+   */
+  commanderArts?: CommanderArt[];
 }
 
 export interface GameConfig {

@@ -17,6 +17,9 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.panelGlassStrong,
   },
+  tileWide: {
+    flexBasis: 120,
+  },
   tilePressed: {
     transform: [{ scale: 0.96 }],
   },
@@ -25,7 +28,29 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.panelShade,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: spacing.xs,
+    paddingTop: spacing.xs,
+  },
+  commanders: {
+    flex: 1,
+    alignSelf: "stretch",
+    flexDirection: "row",
+  },
+  commanderDivider: {
+    width: 1,
+    marginVertical: spacing.xs,
+    backgroundColor: colors.panelGlassStrong,
+  },
+  damageButton: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingBottom: spacing.xs,
+  },
+  commanderLabel: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 10,
+    fontWeight: "700",
+    maxWidth: "90%",
   },
   initials: {
     color: colors.text,

@@ -6,6 +6,8 @@ export interface ScryfallCardFace {
     small: string;
     normal: string;
     large: string;
+    /** só a ilustração, sem moldura (~626x457) */
+    art_crop?: string;
   };
 }
 
@@ -18,8 +20,11 @@ export interface ScryfallCard {
     small: string;
     normal: string;
     large: string;
+    /** só a ilustração, sem moldura (~626x457) */
+    art_crop?: string;
   };
   card_faces?: ScryfallCardFace[];
+  artist?: string;
   scryfall_uri: string;
 }
 
