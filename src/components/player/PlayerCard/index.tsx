@@ -3,6 +3,8 @@ import React, { useEffect, useState } from "react";
 import { Animated, Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 import { ColorSwatchPicker } from "@/components/player/ColorSwatchPicker";
+import { CommanderArtBackground } from "@/components/player/CommanderArtBackground";
+import { CommanderArtPicker } from "@/components/player/CommanderArtPicker";
 import { CounterTracker } from "@/components/player/CounterTracker";
 import { LifeCounter } from "@/components/player/LifeCounter";
 import { ManaTracker } from "@/components/player/ManaTracker";
@@ -22,6 +24,7 @@ const MODAL_TITLES: Record<PlayerExtrasModal, string> = {
   counters: "Contadores",
   mana: "Mana",
   color: "Cor do jogador",
+  commander: "Arte do commander",
 };
 
 export function PlayerCard({
@@ -37,6 +40,7 @@ export function PlayerCard({
   onAdvanceTurn,
   onAdjustLife,
   onSetColor,
+  onSetCommanderArts,
   onAdjustCommanderDamage,
   onAdjustPoison,
   onAdjustMana,
@@ -50,7 +54,14 @@ export function PlayerCard({
   const screen = useResponsive();
   const modalSize = modalCardSize(screen.width, screen.height, rotation);
 
-  const maxCommanderDamage = Math.max(0, ...opponents.map((opponent) => opponent.damage));
+  // a cor do jogador continua no fundo enquanto a arte carrega (ou se falhar) e na borda do painel
+  const commanderArts = player.commanderArts ?? [];
+  const hasArt = commanderArts.length > 0;
+
+  const maxCommanderDamage = Math.max(
+    0,
+    ...opponents.flatMap((opponent) => opponent.commanders.map((commander) => commander.damage))
+  );
 
   const cardSize = useElementSize();
   const { setWidth } = swipe;
@@ -64,11 +75,14 @@ export function PlayerCard({
       style={[
         styles.card,
         { backgroundColor: player.color },
+        hasArt && [styles.cardWithArt, { borderColor: player.color }],
         isActiveTurn && styles.cardActiveTurn,
         isEliminated && styles.cardEliminated,
       ]}
     >
-      <View ref={cardSize.ref} style={styles.scrim} onLayout={cardSize.onLayout} {...swipe.panHandlers}>
+      <CommanderArtBackground arts={commanderArts} />
+
+      <View ref={cardSize.ref} style={[styles.scrim, hasArt && styles.scrimWithArt]} onLayout={cardSize.onLayout} {...swipe.panHandlers}>
         <Animated.View
           style={[styles.pager, { width: swipe.width * 2, transform: [{ translateX: swipe.translateX }] }]}
         >
@@ -176,6 +190,15 @@ export function PlayerCard({
               )}
               {openModal === "mana" && (
                 <ManaTracker mana={player.mana} onAdjust={onAdjustMana} onReset={onResetMana} />
+              )}
+              {openModal === "commander" && (
+                <CommanderArtPicker
+                  value={commanderArts}
+                  onChange={(arts) => {
+                    onSetCommanderArts(arts);
+                    setOpenModal(null);
+                  }}
+                />
               )}
               {openModal === "color" && (
                 <ColorSwatchPicker

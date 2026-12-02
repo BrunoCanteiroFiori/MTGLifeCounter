@@ -1,6 +1,6 @@
 import { CommanderOpponent } from "@/components/player/CommanderDamageTracker/types";
 import { SeatRotation } from "@/constants/layout";
-import { ManaColor, Player } from "@/types/game";
+import { CommanderArt, ManaColor, Player } from "@/types/game";
 
 export interface PlayerCardProps {
   player: Player;
@@ -15,7 +15,8 @@ export interface PlayerCardProps {
   onAdvanceTurn?: () => void;
   onAdjustLife: (delta: number) => void;
   onSetColor: (color: string) => void;
-  onAdjustCommanderDamage: (fromPlayerId: string, delta: number) => void;
+  onSetCommanderArts: (arts: CommanderArt[]) => void;
+  onAdjustCommanderDamage: (sourceId: string, delta: number) => void;
   onAdjustPoison: (delta: number) => void;
   onAdjustMana: (color: ManaColor, delta: number) => void;
   onResetMana: () => void;

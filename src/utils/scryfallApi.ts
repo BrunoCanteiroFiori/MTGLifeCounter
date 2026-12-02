@@ -41,9 +41,14 @@ export function extractThumbnailUrl(card: ScryfallCard): string | null {
   return extractImageUrl(card);
 }
 
-async function searchScryfall(query: string): Promise<ScryfallCard[]> {
+/** Recorte só da ilustração (sem moldura), usado de fundo no painel. Em carta de duas faces, a da frente. */
+export function extractArtCropUrl(card: ScryfallCard): string | null {
+  return card.image_uris?.art_crop ?? card.card_faces?.[0]?.image_uris?.art_crop ?? null;
+}
+
+async function searchScryfall(query: string, order = "name"): Promise<ScryfallCard[]> {
   try {
-    const url = `${SCRYFALL_SEARCH}?q=${encodeURIComponent(query)}&order=name&unique=cards`;
+    const url = `${SCRYFALL_SEARCH}?q=${encodeURIComponent(query)}&order=${order}&unique=cards`;
     const response = await fetch(url, { headers: SCRYFALL_HEADERS });
     if (!response.ok) return [];
     const data = await response.json();
@@ -248,4 +253,23 @@ export async function searchCardSmart(
   }
 
   return { cards: [], error: "Token não encontrado", queryUsed: null };
+}
+
+/**
+ * Busca cartas que podem ser commander (is:commander) pelo nome, em inglês ou português
+ * (lang:any casa o nome impresso em outros idiomas), ordenadas pela popularidade no EDHREC.
+ * Para o segundo commander (partner) inclui também os Backgrounds ("Choose a Background").
+ */
+export async function searchCommanders(rawName: string, isPartner = false): Promise<CardSearchResult> {
+  const name = rawName.trim().replace(/"/g, "");
+  if (!name) return { cards: [], error: "Digite o nome do commander" };
+
+  const commanderClause = isPartner ? "(is:commander or type:background)" : "is:commander";
+  const nameClause = `name:"${name}"`;
+  const english = await searchScryfall(`${commanderClause} ${nameClause}`, "edhrec");
+  const cards =
+    english.length > 0 ? english : await searchScryfall(`${commanderClause} lang:any ${nameClause}`, "edhrec");
+  const withArt = cards.filter((card) => extractArtCropUrl(card) !== null);
+  if (withArt.length === 0) return { cards: [], error: "Nenhum commander encontrado com esse nome" };
+  return { cards: withArt.slice(0, MAX_CANDIDATES), error: null };
 }

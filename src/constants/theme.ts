@@ -15,6 +15,8 @@ export const colors = {
   accentText: "#1A1405",
   /** Camadas escuras sobre a cor do jogador: deixam a cor viva nas bordas e o número legível no centro. */
   panelScrim: "rgba(8,8,14,0.42)",
+  /** Scrim mais forte quando há arte do commander de fundo: a ilustração tem áreas claras e o número precisa ler. */
+  panelScrimArt: "rgba(8,8,14,0.58)",
   panelGlass: "rgba(255,255,255,0.10)",
   panelGlassStrong: "rgba(255,255,255,0.18)",
   panelShade: "rgba(0,0,0,0.28)",

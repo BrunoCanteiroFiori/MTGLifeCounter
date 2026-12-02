@@ -1,11 +1,15 @@
+import { CommanderDamageSource } from "@/utils/players";
+
 export interface CommanderOpponent {
   id: string;
   name: string;
   color: string;
-  damage: number;
+  /** um commander, ou dois com partner, cada um com seu próprio dano */
+  commanders: CommanderDamageSource[];
 }
 
 export interface CommanderDamageTrackerProps {
   opponents: CommanderOpponent[];
-  onAdjust: (fromPlayerId: string, delta: number) => void;
+  /** sourceId identifica o commander (ver commanderSourceId) */
+  onAdjust: (sourceId: string, delta: number) => void;
 }

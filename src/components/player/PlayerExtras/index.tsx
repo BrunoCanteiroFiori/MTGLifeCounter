@@ -12,6 +12,7 @@ const ACTIONS: { key: PlayerExtrasModal; label: string }[] = [
   { key: "counters", label: "＋ Contador" },
   { key: "mana", label: "💧 Mana" },
   { key: "color", label: "🎨 Cor" },
+  { key: "commander", label: "🖼 Commander" },
 ];
 
 /** Página revelada com o swipe: dano de comandante por oponente, veneno, contadores e atalhos. */

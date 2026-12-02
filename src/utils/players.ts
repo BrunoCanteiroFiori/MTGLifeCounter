@@ -18,6 +18,55 @@ export function normalizeInitials(text: string, index: number): string {
   return initials || defaultInitials(index);
 }
 
+const PARTNER_SOURCE_SUFFIX = ":partner";
+
+/**
+ * Chave do dano de commander em `commanderDamage`: o 1º commander usa o id do oponente (formato de sempre)
+ * e o partner, `<id>:partner`. Pela regra, cada commander tem seu próprio limite de 21.
+ */
+export function commanderSourceId(opponentId: string, commanderIndex: number): string {
+  return commanderIndex === 0 ? opponentId : `${opponentId}${PARTNER_SOURCE_SUFFIX}`;
+}
+
+/** Nome curto do commander pro bloco de dano ("Tymna the Weaver" -> "Tymna"). */
+export function shortCommanderName(cardName: string): string {
+  return cardName.split(/[\s,]+/)[0] || cardName;
+}
+
+export interface CommanderDamageSource {
+  sourceId: string;
+  /** nome curto do commander; null quando o oponente não escolheu a arte (tem só um commander) */
+  label: string | null;
+  damage: number;
+}
+
+/**
+ * Commanders do oponente que podem causar dano a `player`: um, ou dois se ele tem partner.
+ * O partner continua aparecendo se já causou dano, mesmo que a arte dele tenha sido removida.
+ */
+export function commanderDamageSources(player: Player, opponent: Player): CommanderDamageSource[] {
+  const arts = opponent.commanderArts ?? [];
+  const partnerSourceId = commanderSourceId(opponent.id, 1);
+  const partnerDamage = player.commanderDamage[partnerSourceId] ?? 0;
+  const hasPartner = arts.length > 1 || partnerDamage > 0;
+
+  const sources: CommanderDamageSource[] = [
+    {
+      sourceId: commanderSourceId(opponent.id, 0),
+      label: hasPartner && arts[0] ? shortCommanderName(arts[0].cardName) : null,
+      damage: player.commanderDamage[opponent.id] ?? 0,
+    },
+  ];
+  if (hasPartner) {
+    sources.push({
+      sourceId: partnerSourceId,
+      label: arts[1] ? shortCommanderName(arts[1].cardName) : "Partner",
+      damage: partnerDamage,
+    });
+  }
+  return sources;
+}
+
 export function createPlayer(index: number, initialLife: number): Player {
   return {
     id: `player-${index}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
