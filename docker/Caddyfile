@@ -4,7 +4,6 @@
 # DOMAIN pode ser um domínio (mtg.seudominio.com), um nome do sslip.io (mtg.137-131-246-109.sslip.io) ou o próprio IP.
 # Requisitos: DOMAIN apontando pro servidor e as portas 80 e 443 livres e abertas.
 {
-	email {$ACME_EMAIL}
 	# acesso pelo IP não manda o nome do site (SNI): este nome escolhe o certificado nesse caso
 	default_sni {$DOMAIN}
 	# o Let's Encrypt só emite certificado para IP no perfil "shortlived" (6 dias, renovado sozinho); vale pra domínio também

@@ -5,7 +5,7 @@
 #   docker compose pull && docker compose up -d
 #
 # Servidor sem proxy nenhum: ative o Caddy, que ocupa 80/443, gera o certificado do Let's Encrypt e renova sozinho
-# (preencha DOMAIN e ACME_EMAIL no .env):
+# (DOMAIN no .env, gerado pelo deploy a partir de SITE_ADDRESS/MTG_DOMAIN):
 #   docker compose --profile caddy up -d
 services:
   mtg-life-counter:
@@ -28,7 +28,6 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN:-}
-      ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

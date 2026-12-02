@@ -102,7 +102,7 @@ server {
 
 Os cabeçalhos de cache (sem cache no `index.html`/`sw.js`, cache longo nos arquivos com hash) já vêm do nginx de dentro do container; o proxy só repassa.
 
-**Servidor sem proxy nenhum:** use o Caddy do compose. Aponte o domínio pro servidor, deixe 80 e 443 livres, crie o `.env` com `DOMAIN` e `ACME_EMAIL` e rode `docker compose --profile caddy up -d` (no deploy automático, crie a *variable* `DEPLOY_WITH_CADDY=true` no repositório). O Caddy emite o certificado e renova uns 30 dias antes de vencer, sem cron. Não apague o volume `caddy_data`.
+**Servidor sem proxy nenhum:** use o Caddy do compose. Aponte o domínio pro servidor, deixe 80 e 443 livres, garanta o `.env` com `DOMAIN` e rode `docker compose --profile caddy up -d` (no deploy automático, crie a *variable* `DEPLOY_WITH_CADDY=true` no repositório). O Caddy emite o certificado e renova uns 30 dias antes de vencer, sem cron. Não apague o volume `caddy_data`.
 
 ### Servidor acessado só por IP (sem domínio)
 
@@ -126,7 +126,7 @@ Outros containers no mesmo servidor não atrapalham: o MTG usa nome próprio (`m
 
 As portas 80/443 só podem ser de um proxy por vez. Em vez de dividir o Caddy da Essenza, dá pra pausar a Essenza e deixar o MTG com o próprio Caddy, e voltar quando quiser. Nada é apagado: containers, banco e certificados da Essenza ficam guardados.
 
-O `.env` do servidor é **gerado pelo deploy** a partir do GitHub (Settings > Secrets and variables > Actions), então não precisa editar nada lá: variable `MTG_DOMAIN` (o IP `137.131.246.109`, ou `mtg.137-131-246-109.sslip.io`, ou um domínio), secret `MTG_ACME_EMAIL` (e-mail do Let's Encrypt) e, opcional, variable `MTG_PORT` (padrão 8090). O `.env` anterior fica em `.env.anterior`. Sem `MTG_DOMAIN`, o deploy mantém o `.env` que já estiver lá (dá pra criar à mão a partir do `.env.example`).
+O `.env` do servidor é **gerado pelo deploy** a partir do GitHub (Settings > Secrets and variables > Actions), então não precisa editar nada lá: variable `SITE_ADDRESS` (mesmo nome da Essenza; ou `MTG_DOMAIN`, que tem prioridade): o IP `137.131.246.109`, ou `mtg.137-131-246-109.sslip.io`, ou um domínio; e, opcional, variable `MTG_PORT` (padrão 8090). O `.env` anterior fica em `.env.anterior`. Sem nenhum dos dois, o deploy mantém o `.env` que já estiver lá (dá pra criar à mão a partir do `.env.example`).
 
 ```bash
 cd /opt/mtg-life-counter
@@ -164,7 +164,17 @@ O bloco herda as opções globais de lá (`cert_issuer` com perfil `shortlived`)
 | `DEPLOY_PORT` (ou `SSH_PORT`) | não | porta SSH (padrão 22) |
 | `DEPLOY_PATH` | não | pasta do `docker-compose.yml` no servidor (padrão `~/mtg-life-counter`; também aceito como *variable*) |
 
-Variables e secrets do `.env` do servidor: `MTG_DOMAIN` (variable), `MTG_ACME_EMAIL` (secret), `MTG_PORT` (variable, opcional); o deploy grava o `.env` a cada execução.
+**Mesmos nomes da Essenza Imóveis.** O job que atualiza o servidor usa o environment `production`, como lá, e aceita os mesmos nomes. Secrets não passam de um repositório pro outro, então cadastre de novo no MTGLifeCounter (Settings > Environments > production, ou em Secrets and variables > Actions), com os mesmos valores:
+
+| Nome (igual à Essenza) | Tipo | Uso no MTG |
+| --- | --- | --- |
+| `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY` | secret | acesso SSH ao servidor (também aceita `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`) |
+| `SSH_PORT` | secret | porta SSH (opcional, padrão 22) |
+| `SITE_ADDRESS` | variable | vira o `DOMAIN` do Caddy do MTG (ex.: `137.131.246.109`); `MTG_DOMAIN` sobrepõe se existir |
+| `DEPLOY_PATH` | variable | **use outro valor**: `/opt/mtg-life-counter` (o da Essenza é `/opt/essenzaimoveis`); padrão já é `/opt/mtg-life-counter` |
+| `MTG_PORT` | variable | porta local do app (opcional, padrão 8090) |
+
+O resto das variables da Essenza (Postgres, JWT, Google Drive, `NEXT_PUBLIC_*`, API) não tem uso no MTG, que é um site estático sem backend. `SSH_KNOWN_HOSTS` também não é usado.
 
 Variables opcionais (aba *Variables*): `DEPLOY_WITH_CADDY=true` só se o servidor não tiver proxy próprio e for usar o Caddy deste projeto; `MTG_PROXY_NETWORK` com a rede Docker do proxy de outro projeto, quando ele roda em container.
 

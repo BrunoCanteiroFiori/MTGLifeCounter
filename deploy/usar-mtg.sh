@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 ESSENZA_DIR="${ESSENZA_DIR:-/opt/essenzaimoveis}"
 
 if [ ! -f .env ] || ! grep -q '^DOMAIN=' .env; then
-  echo "Crie o .env nesta pasta com DOMAIN e ACME_EMAIL (veja .env.example)." >&2
+  echo "Falta o .env com DOMAIN nesta pasta: rode o deploy (gera a partir de SITE_ADDRESS/MTG_DOMAIN) ou crie a partir do .env.example." >&2
   exit 1
 fi
 
