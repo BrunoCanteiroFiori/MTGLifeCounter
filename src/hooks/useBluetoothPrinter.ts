@@ -47,6 +47,25 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Erro desconhecido de Bluetooth";
 }
 
+/** Chrome usa NotFoundError tanto para "usuário fechou o seletor" quanto para "sem adaptador Bluetooth": só o primeiro é silencioso. */
+function isWebChooserCancel(error: unknown): boolean {
+  return error instanceof Error && error.name === "NotFoundError" && /cancel/i.test(error.message);
+}
+
+function webBluetoothErrorMessage(error: unknown): string {
+  const message = errorMessage(error);
+  if (/adapter/i.test(message)) {
+    return "O navegador não encontrou o Bluetooth deste aparelho. Ligue o Bluetooth (no PC, confira se ele tem Bluetooth) e tente de novo.";
+  }
+  if (/globally disabled|not allowed|permission/i.test(message)) {
+    return `O navegador bloqueou o Bluetooth (${message}). Libere o Bluetooth/"Dispositivos por perto" para o navegador nas configurações.`;
+  }
+  return message;
+}
+
+const NO_DEVICES_FOUND_MESSAGE =
+  "Nenhum dispositivo Bluetooth respondeu. Confira se o Bluetooth está ligado e, no Android 11 ou anterior, se a Localização também está ligada.";
+
 function bluetoothStateMessage(state: string): string {
   switch (state) {
     case "Unsupported":
@@ -109,6 +128,7 @@ export function useBluetoothPrinter() {
   const compatRef = useRef(compatByDefault);
   const webLinkRef = useRef<WebPrinterLink | null>(null);
   const webDevicesRef = useRef(new Map<string, WebBluetoothDevice>());
+  const foundCountRef = useRef(0);
 
   // require lazy: o módulo nativo não existe no Expo Web.
   const getManager = useCallback((): BleManager => {
@@ -130,6 +150,12 @@ export function useBluetoothPrinter() {
     setStatus((current) => (current === "scanning" ? "idle" : current));
   }, []);
 
+  // fim do tempo de busca sem nada encontrado: avisa em vez de deixar a lista vazia em silêncio
+  const finishScan = useCallback(() => {
+    stopScan();
+    if (foundCountRef.current === 0) setError(NO_DEVICES_FOUND_MESSAGE);
+  }, [stopScan]);
+
   const startScan = useCallback(async () => {
     if (!isSupported) {
       setError("Bluetooth indisponível. Use o app Android/iOS ou, no PC, Chrome/Edge.");
@@ -146,7 +172,7 @@ export function useBluetoothPrinter() {
         webDevicesRef.current.set(found.id, found);
         setDevices([{ id: found.id, name: found.name ?? "Dispositivo sem nome", rssi: null }]);
       } catch (e) {
-        if (!(e instanceof Error && e.name === "NotFoundError")) setError(errorMessage(e));
+        if (!isWebChooserCancel(e)) setError(webBluetoothErrorMessage(e));
       } finally {
         setStatus("idle");
       }
@@ -172,23 +198,26 @@ export function useBluetoothPrinter() {
     }
 
     setStatus("scanning");
+    foundCountRef.current = 0;
     manager.startDeviceScan(null, { allowDuplicates: false }, (scanError, found) => {
       if (scanError) {
         setError(scanError.message);
         stopScan();
         return;
       }
-      const name = found?.name ?? found?.localName;
-      if (!found || !name) return;
+      if (!found) return;
+      // impressoras baratas às vezes não mandam o nome no anúncio: entram na lista pelo endereço, depois das com nome
+      const name = found.name ?? found.localName;
       setDevices((prev) => {
         if (prev.some((d) => d.id === found.id)) return prev;
-        return [...prev, { id: found.id, name, rssi: found.rssi }].sort(
-          (a, b) => (b.rssi ?? -999) - (a.rssi ?? -999),
+        foundCountRef.current = prev.length + 1;
+        return [...prev, { id: found.id, name: name ?? `Sem nome (${found.id})`, rssi: found.rssi, unnamed: !name }].sort(
+          (a, b) => Number(a.unnamed) - Number(b.unnamed) || (b.rssi ?? -999) - (a.rssi ?? -999),
         );
       });
     });
-    scanTimeoutRef.current = setTimeout(stopScan, BLE_SCAN_TIMEOUT_MS);
-  }, [getManager, stopScan]);
+    scanTimeoutRef.current = setTimeout(finishScan, BLE_SCAN_TIMEOUT_MS);
+  }, [finishScan, getManager, stopScan]);
 
   const disconnect = useCallback(async () => {
     disconnectSubRef.current?.remove();
