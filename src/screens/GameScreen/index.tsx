@@ -27,10 +27,10 @@ import { styles } from "./styles";
 
 export function GameScreen() {
   const { state } = useGameContext();
-  const { config, firstPlayerId, startNewGame, setFirstPlayer } = useGameConfig();
+  const { config, firstPlayerId, startNewGame, setFirstPlayer, setLandReminderEnabled } = useGameConfig();
   const actions = usePlayerActions();
   const { isSpinning, highlightId, spin } = useFirstPlayerSpin(setFirstPlayer);
-  const { currentTurnPlayerId, turnStartedAt, turnNumber, advanceTurn } = useTurn();
+  const { currentTurnPlayerId, turnStartedAt, turnNumber, landPlayed, advanceTurn, markLandPlayed } = useTurn();
   const elapsedSeconds = useElapsedSeconds(turnStartedAt);
   const insets = useSafeAreaInsets();
   // abrir o app já é começar um jogo: pede as iniciais logo de cara
@@ -124,6 +124,9 @@ export function GameScreen() {
               turnNumber={turnNumber}
               turnSeconds={elapsedSeconds}
               onAdvanceTurn={advanceTurn}
+              showLandReminder={config.landReminderEnabled}
+              landPlayed={landPlayed}
+              onMarkLandPlayed={markLandPlayed}
               onAdjustLife={(delta) => actions.adjustLife(player.id, delta)}
               onSetColor={(color) => actions.setPlayerColor(player.id, color)}
               onSetCommanderArts={(arts) => actions.setCommanderArts(player.id, arts)}
@@ -158,6 +161,8 @@ export function GameScreen() {
           initialLife={config.initialLife}
           seats={seats}
           gameInProgress={gameInProgress}
+          landReminderEnabled={config.landReminderEnabled}
+          onChangeLandReminder={setLandReminderEnabled}
           onCancel={() => setNewGameOpen(false)}
           onConfirm={(playerCount, initialLife, initials) => {
             startNewGame(playerCount, initialLife, initials);

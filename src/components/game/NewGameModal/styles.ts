@@ -82,6 +82,27 @@ export const styles = StyleSheet.create({
     letterSpacing: 2,
     paddingVertical: spacing.xs,
   },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
+  },
+  optionText: {
+    flex: 1,
+    gap: 2,
+  },
+  optionTitle: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "700",
+  },
+  optionHint: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+  },
   confirmBox: {
     gap: spacing.sm,
     padding: spacing.md,
