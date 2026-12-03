@@ -2,15 +2,14 @@ import React, { useState } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 
 import { colors } from "@/constants/theme";
-import { useScryfallImageUri } from "@/hooks/useScryfallImageUri";
 import { styles } from "./styles";
 import { ScryfallImageProps } from "./types";
 
 export function ScryfallImage({ url, style, resizeMode }: ScryfallImageProps) {
-  const { uri, error } = useScryfallImageUri(url);
+  const uri = url;
   const [renderError, setRenderError] = useState<{ uri: string; message: string } | null>(null);
 
-  const message = error ?? (uri && renderError?.uri === uri ? renderError.message : null);
+  const message = uri && renderError?.uri === uri ? renderError.message : null;
   if (message) {
     return (
       <View style={[style, styles.placeholder, styles.failed]}>

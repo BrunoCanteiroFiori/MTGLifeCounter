@@ -33,6 +33,8 @@ export interface WebBluetoothDevice {
 
 interface WebBluetooth {
   requestDevice(options: { acceptAllDevices: true; optionalServices: string[] }): Promise<WebBluetoothDevice>;
+  /** Dispositivos que o usuário já autorizou neste site; nem todo navegador tem. */
+  getDevices?: () => Promise<WebBluetoothDevice[]>;
 }
 
 export interface WebPrinterLink {
@@ -58,6 +60,17 @@ export async function requestWebPrinter(): Promise<WebBluetoothDevice> {
     acceptAllDevices: true,
     optionalServices: [...BLE_KNOWN_WRITE_SERVICES, ...BLE_EXTRA_PRINTER_SERVICES],
   });
+}
+
+/** Impressoras já autorizadas neste site (sem abrir a janela do navegador). Lista vazia se o navegador não suportar ou falhar. */
+export async function getAuthorizedWebPrinters(): Promise<WebBluetoothDevice[]> {
+  const bluetooth = getWebBluetooth();
+  if (!bluetooth || typeof bluetooth.getDevices !== "function") return [];
+  try {
+    return await bluetooth.getDevices();
+  } catch {
+    return [];
+  }
 }
 
 export async function connectWebPrinter(device: WebBluetoothDevice, onDisconnected: () => void): Promise<WebPrinterLink> {

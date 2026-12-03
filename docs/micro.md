@@ -43,7 +43,7 @@ src/
 
   hooks/
     useAppUpdate.ts        # web: registra o service worker e recarrega quando sai versão nova (se não houver partida)
-    useKeyboardInset.ts    # altura coberta pelo teclado virtual (visualViewport no web), pra subir modais
+    useKeyboardInset.ts    # altura coberta pelo teclado virtual (visualViewport), pra subir modais
     useGameConfig.ts       # config global (jogadores, vida inicial, 1º jogador, reset)
     usePlayerActions.ts    # mutações por jogador (vida, cor, dano cmd, veneno, mana, contadores)
     useTurn.ts             # jogador ativo, turno, avançar turno
@@ -53,12 +53,9 @@ src/
     usePanelSwipe.ts       # swipe entre as páginas do card (PanResponder + Animated), no eixo do painel girado
     useHoldRepeat.ts       # toque = tapStep, segurar = holdStep repetido até soltar (handlers pra Pressable)
     useLifeChangeIndicator.ts # variação de vida acumulada + contagem de 10s após soltar o botão
-    useImmersiveMode.ts    # Android: esconde barra de navegação (reaplica ao voltar pro app)
     useResponsive.ts       # breakpoint via useWindowDimensions (único ponto de leitura de dimensões)
     useScryfallSearch.ts   # estado da busca de token: voz, texto, resultados, conversão + envio (recebe sendToPrinter)
-    useScryfallImageUri.ts # URI exibível de imagem do Scryfall (arquivo local no nativo, URL direta no web)
-    useClearImageCacheOnStart.ts # limpa o cache de imagens ao abrir o app
-    useBluetoothPrinter.ts # BLE: permissões, scan, conexão, descoberta de characteristic, envio em chunks
+    useBluetoothPrinter.ts # Web Bluetooth: seletor do navegador, conexão e envio em chunks
 
   context/
     GameContext.tsx     # Provider + useGameContext()
@@ -74,7 +71,7 @@ src/
     breakpoints.ts         # mobile/tablet/desktop + getBreakpoint()
     layout.ts              # PLAYER_ROW_LAYOUT (7, 8 e 2/4 jogadores por linha), PLAYER_COLUMN_LAYOUT (3, 5, 6 em colunas), medidas do modal de token em paisagem
     theme.ts               # colors, PLAYER_COLOR_PALETTE, spacing, radius, fontSize
-    printer.ts             # PRINTER_WIDTHS, DEFAULT_PRINTER_WIDTH + constantes BLE (UUIDs de serviço conhecidos, MTU, timeouts, delay entre chunks)
+    printer.ts             # PRINTER_WIDTHS, DEFAULT_PRINTER_WIDTH + constantes BLE (UUIDs de serviço conhecidos, tamanho do bloco, delay entre chunks)
     mtgDictionary.ts        # dicionário PT->termos Scryfall (números, keywords, tipos de criatura)
 
   utils/
@@ -86,10 +83,9 @@ src/
     translate.ts              # translateToEnglish via MyMemory API
     imageProcessing.ts        # convertCardForPrint — download + decode JPEG + ESC/POS
     imageDithering.ts         # redução por área, contraste, realce e dithering serpentino (puro)
-    base64.ts                  # toBase64 (usado por png.ts e useBluetoothPrinter)
+    base64.ts                  # toBase64 (usado por png.ts)
     chunkBytes.ts               # chunkBytes — fatia Uint8Array em pedaços de tamanho fixo (puro)
     carouselScroll.ts           # calculateCenteredScrollOffset — offset pra centralizar o item selecionado (limitado às pontas)
-    scryfallImage.ts            # downloadImageToCache / clearImageCache — pasta temporária `scryfall-images` no cache do app (expo-file-system)
     gameProgress.ts             # isGameInProgress — partida em andamento (pede confirmação antes de novo jogo)
     lifeFont.ts                 # calculateLifeFontSize — fonte da vida que cabe na caixa (largura x altura)
     png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas

@@ -2,10 +2,9 @@ import * as jpeg from "jpeg-js";
 
 import { imageToThermalBits, RGBAImage } from "@/utils/imageDithering";
 import { encodeGrayscalePng } from "@/utils/png";
-import { SCRYFALL_IMAGE_HEADERS } from "@/utils/scryfallApi";
 
 async function fetchImageRGBA(url: string): Promise<RGBAImage> {
-  const response = await fetch(url, { headers: SCRYFALL_IMAGE_HEADERS });
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`Falha ao baixar a imagem da carta (${response.status}).`);
   const buffer = await response.arrayBuffer();
   let decoded: ReturnType<typeof jpeg.decode>;
