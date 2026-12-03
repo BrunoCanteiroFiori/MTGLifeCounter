@@ -1,16 +1,13 @@
 import React from "react";
 import { Image, View } from "react-native";
 
-import { useScryfallImageUri } from "@/hooks/useScryfallImageUri";
 import { CommanderArt } from "@/types/game";
 import { styles } from "./styles";
 import { CommanderArtBackgroundProps } from "./types";
 
 function ArtSlice({ art }: { art: CommanderArt }) {
-  // no nativo a imagem vem do cache local; até lá (ou se falhar) aparece a cor do jogador por baixo
-  const { uri } = useScryfallImageUri(art.artUrl);
-  if (!uri) return <View style={styles.slice} />;
-  return <Image source={{ uri }} style={styles.slice} resizeMode="cover" accessibilityLabel={`Arte de ${art.cardName}`} />;
+  // enquanto a imagem carrega (ou se falhar) aparece a cor do jogador por baixo
+  return <Image source={{ uri: art.artUrl }} style={styles.slice} resizeMode="cover" accessibilityLabel={`Arte de ${art.cardName}`} />;
 }
 
 /** Fundo do painel: a arte do commander, ou as duas lado a lado quando há partner. */

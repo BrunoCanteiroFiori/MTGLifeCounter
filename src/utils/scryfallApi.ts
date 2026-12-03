@@ -1,5 +1,3 @@
-import { Platform } from "react-native";
-
 import { TRANSLATED_FILLER_WORDS } from "@/constants/mtgDictionary";
 import { CardSearchResult, ScryfallCard } from "@/types/scryfall";
 import { ParsedCardQuery, parseCardQuery } from "@/utils/queryParser";
@@ -7,20 +5,6 @@ import { translateToEnglish } from "@/utils/translate";
 
 const SCRYFALL_SEARCH = "https://api.scryfall.com/cards/search";
 const MAX_CANDIDATES = 12;
-
-// Scryfall rejeita (400 generic_user_agent) o User-Agent padrão do okhttp/CFNetwork. No web o navegador já
-// envia o próprio, e um header customizado ali forçaria preflight de CORS.
-const NATIVE_USER_AGENT = "MTGLifeCounter/1.0";
-const isWeb = Platform.OS === "web";
-
-const SCRYFALL_HEADERS: Record<string, string> = isWeb
-  ? {}
-  : { "User-Agent": NATIVE_USER_AGENT, Accept: "application/json;q=0.9,*/*;q=0.8" };
-
-// o CDN de imagens (cards.scryfall.io) aplica a mesma regra de User-Agent da API
-export const SCRYFALL_IMAGE_HEADERS: Record<string, string> = isWeb
-  ? {}
-  : { "User-Agent": NATIVE_USER_AGENT, Accept: "image/*,*/*;q=0.8" };
 
 export function extractImageUrl(card: ScryfallCard): string | null {
   if (card.image_uris?.normal) return card.image_uris.normal;
@@ -49,7 +33,7 @@ export function extractArtCropUrl(card: ScryfallCard): string | null {
 async function searchScryfall(query: string, order = "name"): Promise<ScryfallCard[]> {
   try {
     const url = `${SCRYFALL_SEARCH}?q=${encodeURIComponent(query)}&order=${order}&unique=cards`;
-    const response = await fetch(url, { headers: SCRYFALL_HEADERS });
+    const response = await fetch(url);
     if (!response.ok) return [];
     const data = await response.json();
     return Array.isArray(data.data) ? data.data : [];

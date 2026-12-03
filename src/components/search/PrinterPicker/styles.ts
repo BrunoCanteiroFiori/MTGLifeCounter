@@ -37,14 +37,19 @@ export const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.sm,
   },
+  itemLast: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  itemBadge: {
+    color: colors.primary,
+    fontSize: fontSize.sm,
+    fontWeight: "600",
+  },
   itemName: {
     color: colors.text,
     fontSize: fontSize.md,
     flexShrink: 1,
-  },
-  itemRssi: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
   },
   hint: {
     color: colors.textMuted,

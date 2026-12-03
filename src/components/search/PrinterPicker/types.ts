@@ -4,8 +4,11 @@ export interface PrinterPickerProps {
   visible: boolean;
   status: PrinterStatus;
   devices: PrinterDevice[];
+  /** Impressora usada por último: aparece destacada. */
+  lastPrinterId: string | null;
   error: string | null;
-  onScan: () => void;
+  /** Abre a janela do navegador pra parear uma impressora nova (precisa vir direto do toque). */
+  onSearchNew: () => void;
   onSelect: (device: PrinterDevice) => void;
   onClose: () => void;
 }

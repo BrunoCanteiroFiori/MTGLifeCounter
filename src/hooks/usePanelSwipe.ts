@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, PanResponder, Platform } from "react-native";
+import { Animated, PanResponder } from "react-native";
 
 import { PANEL_SWIPE_SLOP, PANEL_SWIPE_THRESHOLD, SeatRotation } from "@/constants/layout";
 import { toPanelAxes } from "@/utils/players";
@@ -32,7 +32,7 @@ export function usePanelSwipe(rotation: SeatRotation) {
     setPageState(target);
     Animated.spring(translateX, {
       toValue: offsetFor(target),
-      useNativeDriver: Platform.OS !== "web",
+      useNativeDriver: false,
       bounciness: 4,
       speed: 18,
     }).start();
