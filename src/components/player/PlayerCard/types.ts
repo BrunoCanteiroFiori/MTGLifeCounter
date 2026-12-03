@@ -13,6 +13,10 @@ export interface PlayerCardProps {
   turnNumber?: number;
   turnSeconds?: number;
   onAdvanceTurn?: () => void;
+  /** Mostra o lembrete de land ao lado do botão de turno (opção do jogo). */
+  showLandReminder?: boolean;
+  landPlayed?: boolean;
+  onMarkLandPlayed?: () => void;
   onAdjustLife: (delta: number) => void;
   onSetColor: (color: string) => void;
   onSetCommanderArts: (arts: CommanderArt[]) => void;

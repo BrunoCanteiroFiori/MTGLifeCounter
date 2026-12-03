@@ -119,6 +119,16 @@ export const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingHorizontal: spacing.sm,
   },
+  turnRowWithLand: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  turnButtonSlot: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+  },
   lifeArea: {
     flex: 1,
     minHeight: 0,

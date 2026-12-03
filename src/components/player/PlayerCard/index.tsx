@@ -6,6 +6,8 @@ import { ColorSwatchPicker } from "@/components/player/ColorSwatchPicker";
 import { CommanderArtBackground } from "@/components/player/CommanderArtBackground";
 import { CommanderArtPicker } from "@/components/player/CommanderArtPicker";
 import { CounterTracker } from "@/components/player/CounterTracker";
+import { LandReminderButton } from "@/components/player/LandReminderButton";
+import { LAND_REMINDER_SIZE } from "@/components/player/LandReminderButton/styles";
 import { LifeCounter } from "@/components/player/LifeCounter";
 import { ManaTracker } from "@/components/player/ManaTracker";
 import { PlayerExtras } from "@/components/player/PlayerExtras";
@@ -38,6 +40,9 @@ export function PlayerCard({
   turnNumber,
   turnSeconds,
   onAdvanceTurn,
+  showLandReminder,
+  landPlayed,
+  onMarkLandPlayed,
   onAdjustLife,
   onSetColor,
   onSetCommanderArts,
@@ -129,8 +134,15 @@ export function PlayerCard({
             </View>
 
             {isActiveTurn ? (
-              <View style={styles.turnRow}>
-                <TurnButton turnNumber={turnNumber ?? 1} turnSeconds={turnSeconds ?? 0} onPress={onAdvanceTurn} />
+              <View style={[styles.turnRow, showLandReminder && styles.turnRowWithLand]}>
+                {showLandReminder ? (
+                  <LandReminderButton played={landPlayed ?? false} onPress={() => onMarkLandPlayed?.()} />
+                ) : null}
+                <View style={showLandReminder ? styles.turnButtonSlot : undefined}>
+                  <TurnButton turnNumber={turnNumber ?? 1} turnSeconds={turnSeconds ?? 0} onPress={onAdvanceTurn} />
+                </View>
+                {/* espaço do mesmo tamanho à direita: o botão de turno continua centralizado no painel */}
+                {showLandReminder ? <View style={{ width: LAND_REMINDER_SIZE }} /> : null}
               </View>
             ) : null}
 

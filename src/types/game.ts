@@ -41,6 +41,8 @@ export interface Player {
 export interface GameConfig {
   playerCount: number;
   initialLife: number;
+  /** Opcional: botão de lembrete "já joguei a land do turno" no painel do jogador da vez. */
+  landReminderEnabled: boolean;
 }
 
 export interface GameState {
@@ -50,4 +52,6 @@ export interface GameState {
   currentTurnPlayerId: string | null;
   turnStartedAt: number | null;
   turnNumber: number;
+  /** O jogador da vez já marcou a land deste turno (volta a false quando o turno passa). */
+  landPlayed: boolean;
 }

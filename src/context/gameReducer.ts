@@ -16,6 +16,8 @@ export type GameAction =
   | { type: "RESTORE_COMMANDER_ARTS"; artsBySeat: CommanderArt[][] }
   | { type: "SET_FIRST_PLAYER"; playerId: string | null }
   | { type: "ADVANCE_TURN" }
+  | { type: "SET_LAND_REMINDER"; enabled: boolean }
+  | { type: "MARK_LAND_PLAYED" }
   | { type: "ADJUST_LIFE"; playerId: string; delta: number }
   | { type: "ADJUST_COMMANDER_DAMAGE"; playerId: string; sourceId: string; delta: number }
   | { type: "ADJUST_POISON"; playerId: string; delta: number }
@@ -32,6 +34,7 @@ export const initialGameState: GameState = {
   currentTurnPlayerId: null,
   turnStartedAt: null,
   turnNumber: 0,
+  landPlayed: false,
 };
 
 function mapPlayer(state: GameState, playerId: string, fn: (p: GameState["players"][number]) => GameState["players"][number]): GameState {
@@ -65,12 +68,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         customCounters: [],
       }));
       return {
-        config: { playerCount: action.playerCount, initialLife: action.initialLife },
+        // opções (ex: lembrete de land) não são da partida: continuam valendo no jogo novo
+        config: { ...state.config, playerCount: action.playerCount, initialLife: action.initialLife },
         players,
         firstPlayerId: null,
         currentTurnPlayerId: null,
         turnStartedAt: null,
         turnNumber: 0,
+        landPlayed: false,
       };
     }
 
@@ -101,6 +106,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             currentTurnPlayerId: action.playerId,
             turnStartedAt: Date.now(),
             turnNumber: 1,
+            landPlayed: false,
           }
         : { ...state, firstPlayerId: null };
 
@@ -118,8 +124,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         currentTurnPlayerId: nextPlayerId,
         turnStartedAt: Date.now(),
         turnNumber,
+        landPlayed: false,
       };
     }
+
+    case "SET_LAND_REMINDER":
+      return state.config.landReminderEnabled === action.enabled
+        ? state
+        : { ...state, config: { ...state.config, landReminderEnabled: action.enabled } };
+
+    case "MARK_LAND_PLAYED":
+      // só faz sentido com turno rolando; desmarca sozinho no próximo ADVANCE_TURN
+      return state.currentTurnPlayerId && !state.landPlayed ? { ...state, landPlayed: true } : state;
 
     case "ADJUST_LIFE":
       return mapPlayer(state, action.playerId, (p) => ({ ...p, life: p.life + action.delta }));

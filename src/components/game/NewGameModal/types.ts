@@ -10,6 +10,9 @@ export interface NewGameModalProps {
   seats: NewGameSeat[];
   /** Há partida em andamento: "Começar" pede confirmação antes de zerar tudo. */
   gameInProgress: boolean;
+  /** Opção do lembrete de land do turno; muda na hora, sem precisar começar um jogo novo. */
+  landReminderEnabled: boolean;
+  onChangeLandReminder: (enabled: boolean) => void;
   onConfirm: (playerCount: number, initialLife: number, initials: string[]) => void;
   onCancel: () => void;
 }

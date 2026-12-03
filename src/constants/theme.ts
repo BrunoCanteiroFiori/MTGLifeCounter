@@ -13,6 +13,10 @@ export const colors = {
   /** Dourado do botão de turno e da coroa do 1º jogador. */
   accent: "#FBBF24",
   accentText: "#1A1405",
+  /** Botão de lembrete da land do turno: verde-terra enquanto falta jogar, cinza depois de marcado. */
+  landReminder: "#3F6212",
+  landReminderBorder: "#A3E635",
+  landReminderPlayed: "#52525B",
   /** Camadas escuras sobre a cor do jogador: deixam a cor viva nas bordas e o número legível no centro. */
   panelScrim: "rgba(8,8,14,0.42)",
   /** Scrim mais forte quando há arte do commander de fundo: a ilustração tem áreas claras e o número precisa ler. */

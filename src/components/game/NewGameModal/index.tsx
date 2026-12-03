@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 
 import { Button } from "@/components/common/Button";
 import { Stepper } from "@/components/common/Stepper";
@@ -16,6 +16,8 @@ export function NewGameModal({
   initialLife,
   seats,
   gameInProgress,
+  landReminderEnabled,
+  onChangeLandReminder,
   onConfirm,
   onCancel,
 }: NewGameModalProps) {
@@ -87,6 +89,28 @@ export function NewGameModal({
                 );
               })}
             </View>
+
+            <Text style={styles.sectionLabel}>Opções</Text>
+            <Pressable
+              style={styles.optionRow}
+              onPress={() => onChangeLandReminder(!landReminderEnabled)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: landReminderEnabled }}
+              accessibilityLabel="Lembrete de land do turno"
+            >
+              <View style={styles.optionText}>
+                <Text style={styles.optionTitle}>⛰️ Lembrete de land do turno</Text>
+                <Text style={styles.optionHint}>
+                  Botão no painel do jogador da vez pra marcar a land jogada. Vale na hora, sem zerar a partida.
+                </Text>
+              </View>
+              <Switch
+                value={landReminderEnabled}
+                onValueChange={onChangeLandReminder}
+                trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
+                thumbColor={colors.text}
+              />
+            </Pressable>
 
             {confirming ? (
               <View style={styles.confirmBox}>

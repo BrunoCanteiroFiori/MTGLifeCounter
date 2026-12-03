@@ -3,6 +3,7 @@ import { GameConfig, ManaPool } from "@/types/game";
 export const DEFAULT_CONFIG: GameConfig = {
   playerCount: 4,
   initialLife: 40,
+  landReminderEnabled: false,
 };
 
 export const MIN_PLAYERS = 2;
