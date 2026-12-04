@@ -29,3 +29,10 @@ export const BLE_EXTRA_PRINTER_SERVICES = [
 ] as const;
 
 export const BLE_WEB_CHUNK_SIZE = 100;
+
+/** O getDevices de alguns navegadores (ex.: Chrome do Android) pode nunca responder: depois disso a lista fica vazia. */
+export const KNOWN_PRINTERS_TIMEOUT_MS = 3000;
+/** Busca que passa disso sem resposta ganha a dica do que conferir no aparelho. */
+export const SLOW_SEARCH_HINT_MS = 8000;
+/** Pedido de localização do passo "Liberar Bluetooth" (Android): sem resposta nesse tempo, pede pra ligar a Localização. */
+export const LOCATION_REQUEST_TIMEOUT_MS = 10000;

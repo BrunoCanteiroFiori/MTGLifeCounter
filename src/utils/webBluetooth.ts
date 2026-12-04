@@ -3,6 +3,7 @@ import {
   BLE_EXTRA_PRINTER_SERVICES,
   BLE_KNOWN_WRITE_SERVICES,
   BLE_WEB_CHUNK_SIZE,
+  KNOWN_PRINTERS_TIMEOUT_MS,
 } from "@/constants/printer";
 import { prioritizeServices } from "@/utils/printerServices";
 
@@ -35,6 +36,8 @@ interface WebBluetooth {
   requestDevice(options: { acceptAllDevices: true; optionalServices: string[] }): Promise<WebBluetoothDevice>;
   /** Dispositivos que o usuário já autorizou neste site; nem todo navegador tem. */
   getDevices?: () => Promise<WebBluetoothDevice[]>;
+  /** false quando o aparelho não tem Bluetooth ou ele está desligado; nem todo navegador tem. */
+  getAvailability?: () => Promise<boolean>;
 }
 
 export interface WebPrinterLink {
@@ -62,12 +65,24 @@ export async function requestWebPrinter(): Promise<WebBluetoothDevice> {
   });
 }
 
+/** Bluetooth do aparelho ligado? null quando o navegador não sabe dizer. */
+export async function isBluetoothAdapterOn(): Promise<boolean | null> {
+  const bluetooth = getWebBluetooth();
+  if (!bluetooth || typeof bluetooth.getAvailability !== "function") return null;
+  try {
+    return await bluetooth.getAvailability();
+  } catch {
+    return null;
+  }
+}
+
 /** Impressoras já autorizadas neste site (sem abrir a janela do navegador). Lista vazia se o navegador não suportar ou falhar. */
 export async function getAuthorizedWebPrinters(): Promise<WebBluetoothDevice[]> {
   const bluetooth = getWebBluetooth();
   if (!bluetooth || typeof bluetooth.getDevices !== "function") return [];
+  const timeout = new Promise<WebBluetoothDevice[]>((resolve) => setTimeout(() => resolve([]), KNOWN_PRINTERS_TIMEOUT_MS));
   try {
-    return await bluetooth.getDevices();
+    return await Promise.race([bluetooth.getDevices(), timeout]);
   } catch {
     return [];
   }
