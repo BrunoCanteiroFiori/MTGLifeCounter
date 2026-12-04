@@ -28,6 +28,9 @@ jobs:
       - name: Checar tipos (tsc)
         run: npx tsc --noEmit
 
+      - name: Testar o servidor de salas
+        run: npm run test:sync
+
       - name: Build web (PWA)
         run: npm run build:web
 

@@ -1,21 +1,25 @@
+import { router } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/common/Button";
 import { NewGameModal } from "@/components/game/NewGameModal";
+import { SyncModal } from "@/components/game/SyncModal";
 import { PlayerCard } from "@/components/player/PlayerCard";
 import { PlayerGrid } from "@/components/player/PlayerGrid";
 import { CardSearchLauncher } from "@/components/search/CardSearchLauncher";
 import { useGameContext } from "@/context/GameContext";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { useFirstPlayerSpin } from "@/hooks/useFirstPlayerSpin";
+import { useSyncHost } from "@/hooks/useSyncHost";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useGameConfig } from "@/hooks/useGameConfig";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
 import { isGameInProgress } from "@/utils/gameProgress";
+import { PLAYER_ROUTE } from "@/utils/syncConfig";
 import {
   commanderDamageSources,
   defaultInitials,
@@ -26,7 +30,7 @@ import {
 import { styles } from "./styles";
 
 export function GameScreen() {
-  const { state } = useGameContext();
+  const { state, dispatch } = useGameContext();
   const { config, firstPlayerId, startNewGame, setFirstPlayer, setLandReminderEnabled } = useGameConfig();
   const actions = usePlayerActions();
   const { isSpinning, highlightId, spin } = useFirstPlayerSpin(setFirstPlayer);
@@ -37,6 +41,9 @@ export function GameScreen() {
   const [newGameOpen, setNewGameOpen] = useState(true);
   // barra do topo escondível pra dar mais área aos painéis; um botãozinho no canto traz de volta
   const [headerHidden, setHeaderHidden] = useState(false);
+  // modo sala: cada jogador acompanha e mexe no próprio painel pelo celular
+  const sync = useSyncHost(state, dispatch);
+  const [syncOpen, setSyncOpen] = useState(false);
 
   const opponentsOf = (player: Player) =>
     getClockwiseOpponents(state.players, player.id).map((opponent) => ({
@@ -79,6 +86,13 @@ export function GameScreen() {
               disabled={isSpinning || gameInProgress}
               onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
             />
+            {sync.available ? (
+              <Button
+                variant="secondary"
+                label={sync.active && sync.code ? `📱 ${sync.code}` : "📱"}
+                onPress={() => setSyncOpen(true)}
+              />
+            ) : null}
             <Button variant="primary" label="Novo jogo" onPress={() => setNewGameOpen(true)} />
             <Pressable
               accessibilityRole="button"
@@ -154,6 +168,18 @@ export function GameScreen() {
           <CardSearchLauncher />
         </View>
       </View>
+
+      {syncOpen ? (
+        <SyncModal
+          sync={sync}
+          players={state.players}
+          onClose={() => setSyncOpen(false)}
+          onJoinAsPlayer={() => {
+            setSyncOpen(false);
+            router.push(PLAYER_ROUTE);
+          }}
+        />
+      ) : null}
 
       {newGameOpen ? (
         <NewGameModal

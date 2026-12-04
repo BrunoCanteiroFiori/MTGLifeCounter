@@ -11,6 +11,7 @@
     "expo-router": "~58.0.33",
     "expo-speech-recognition": "^58.1.0",
     "jpeg-js": "^0.4.4",
+    "qrcode-generator": "^1.5.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -27,7 +28,9 @@
     "start": "expo start --web",
     "web": "expo start --web",
     "build:web": "node scripts/build-web.mjs",
-    "serve:web": "node scripts/serve-web.mjs 8080"
+    "serve:web": "node scripts/serve-web.mjs 8080",
+    "sync": "node server/sync-server.mjs",
+    "test:sync": "node --test server/sync-server.test.mjs"
   },
   "private": true
 }

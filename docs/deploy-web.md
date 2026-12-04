@@ -91,7 +91,17 @@ server {
     proxy_pass http://127.0.0.1:8090;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto https;
+    # contador no celular (salas em /sync): o WebSocket precisa destes três
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 1h;
   }
+}
+# fora do server { }, uma vez só no nginx (se já existir em outro site, não repita)
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
 }
 server {
   listen 80;
@@ -100,7 +110,7 @@ server {
 }
 ```
 
-Os cabeçalhos de cache (sem cache no `index.html`/`sw.js`, cache longo nos arquivos com hash) já vêm do nginx de dentro do container; o proxy só repassa.
+Os cabeçalhos de cache (sem cache no `index.html`/`sw.js`, cache longo nos arquivos com hash) já vêm do nginx de dentro do container; o proxy só repassa. As linhas de `Upgrade`/`Connection` são do contador no celular: sem elas o site abre normal, mas o botão 📱 fica em "Sem conexão" (ver [Contador no celular](#contador-no-celular-salas)). Caddy e Traefik repassam WebSocket sozinhos.
 
 **Servidor sem proxy nenhum:** use o Caddy do compose. Aponte o domínio pro servidor, deixe 80 e 443 livres, garanta o `.env` com `DOMAIN` e rode `docker compose --profile caddy up -d` (no deploy automático, crie a *variable* `DEPLOY_WITH_CADDY=true` no repositório). O Caddy emite o certificado e renova uns 30 dias antes de vencer, sem cron. Não apague o volume `caddy_data`.
 
@@ -154,6 +164,17 @@ mtg.137-131-246-109.sslip.io {
 
 O bloco herda as opções globais de lá (`cert_issuer` com perfil `shortlived`), e o certificado sai e renova sozinho. O site e a API da Essenza não mudam. Até o MTG subir, esse endereço só responde 502.
 
+### Contador no celular (salas)
+
+O botão 📱 da mesa cria uma sala: cada jogador lê o QR (ou abre `/jogador` e digita o código) e usa o próprio painel no celular, sincronizado nos dois sentidos com a mesa. Isso usa um serviço pequeno à parte, o **`mtg-sync`** ([server/sync-server.mjs](../server/sync-server.mjs), Node 22 sem dependências, salas só em memória):
+
+- No `docker-compose.yml` ele é o serviço `mtg-sync` (imagem `ghcr.io/brunocanteirofiori/mtglifecounter-sync`, gerada pelo mesmo workflow de deploy a partir de [server/Dockerfile](../server/Dockerfile)). Não abre porta nenhuma: o nginx de dentro do container do app repassa `/sync` pra ele pela rede do compose.
+- O proxy da frente precisa repassar WebSocket (`Upgrade`/`Connection`, exemplo acima). Caddy (inclusive o do perfil `caddy`) e Traefik já fazem isso sozinhos.
+- Funciona em `http://` também (o WebSocket vira `ws://`); com HTTPS vira `wss://` automaticamente.
+- Reiniciar o `mtg-sync` derruba as salas da memória, mas a mesa reconecta sozinha e recria a sala com o **mesmo código**, e os celulares voltam junto.
+- Testar em casa sem servidor: `npm run build:web` e `npm run serve:web` (o servidor local também atende `/sync`), e nos celulares da mesma rede Wi-Fi abra `http://<ip-do-pc>:8080`. No `npm start` (Expo, porta 8081) rode também `npm run sync` em outro terminal.
+- Saúde: `docker compose exec mtg-sync wget -qO- http://127.0.0.1:8787/health` mostra quantas salas estão abertas.
+
 ### Secrets do repositório (Settings > Secrets and variables > Actions)
 
 | Secret | Obrigatório | Para quê |
@@ -174,7 +195,7 @@ O bloco herda as opções globais de lá (`cert_issuer` com perfil `shortlived`)
 | `DEPLOY_PATH` | variable | **use outro valor**: `/opt/mtg-life-counter` (o da Essenza é `/opt/essenzaimoveis`); padrão já é `/opt/mtg-life-counter` |
 | `MTG_PORT` | variable | porta local do app (opcional, padrão 8090) |
 
-O resto das variables da Essenza (Postgres, JWT, Google Drive, `NEXT_PUBLIC_*`, API) não tem uso no MTG, que é um site estático sem backend. `SSH_KNOWN_HOSTS` também não é usado.
+O resto das variables da Essenza (Postgres, JWT, Google Drive, `NEXT_PUBLIC_*`, API) não tem uso no MTG, que é um site estático (o único serviço extra é o `mtg-sync` das salas, sem banco nem configuração). `SSH_KNOWN_HOSTS` também não é usado.
 
 Variables opcionais (aba *Variables*): `DEPLOY_WITH_CADDY=true` só se o servidor não tiver proxy próprio e for usar o Caddy deste projeto; `MTG_PROXY_NETWORK` com a rede Docker do proxy de outro projeto, quando ele roda em container.
 
