@@ -61,6 +61,12 @@ export const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     textAlign: "center",
   },
+  permissionBox: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
+  },
   busyRow: {
     flexDirection: "row",
     justifyContent: "center",

@@ -15,6 +15,7 @@ import { PRINTER_WIDTHS } from "@/constants/printer";
 import { spacing } from "@/constants/theme";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useResponsive } from "@/hooks/useResponsive";
+import { useBluetoothPermissions } from "@/hooks/useBluetoothPermissions";
 import { useBluetoothPrinter } from "@/hooks/useBluetoothPrinter";
 import { useScryfallSearch } from "@/hooks/useScryfallSearch";
 import { PrinterDevice } from "@/types/printer";
@@ -28,6 +29,7 @@ export function CardSearchLauncher() {
   const [modalOpen, setModalOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const printer = useBluetoothPrinter();
+  const bluetoothPermissions = useBluetoothPermissions();
   const { height, isLandscape } = useResponsive();
   // teclado aberto: o modal de busca sobe e encolhe pra caber na área visível acima dele
   const keyboardInset = useKeyboardInset();
@@ -102,6 +104,7 @@ export function CardSearchLauncher() {
   const handleOpenPicker = () => {
     setPickerOpen(true);
     printer.loadKnownPrinters();
+    bluetoothPermissions.refresh();
   };
 
   const handleConfirm = () => {
@@ -286,6 +289,17 @@ export function CardSearchLauncher() {
           status={printer.status}
           devices={printer.devices}
           lastPrinterId={printer.lastPrinterId}
+          permissions={
+            bluetoothPermissions.isAndroid
+              ? {
+                  isPending: bluetoothPermissions.needsPermissions,
+                  locationState: bluetoothPermissions.locationState,
+                  message: bluetoothPermissions.message,
+                  isRequesting: bluetoothPermissions.isRequesting,
+                  onRequest: bluetoothPermissions.request,
+                }
+              : null
+          }
           error={printer.error}
           onSearchNew={handleSearchNewPrinter}
           onSelect={handleSelectPrinter}

@@ -1,10 +1,18 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 import { Button } from "@/components/common/Button";
+import { SLOW_SEARCH_HINT_MS } from "@/constants/printer";
 import { colors } from "@/constants/theme";
 import { styles } from "./styles";
 import { PrinterPickerProps } from "./types";
+
+const LOCATION_STATE_LABEL = {
+  granted: "permitida",
+  denied: "bloqueada",
+  prompt: "ainda não pedida",
+  unknown: null,
+} as const;
 
 export function PrinterPicker({
   visible,
@@ -12,6 +20,7 @@ export function PrinterPicker({
   devices,
   lastPrinterId,
   error,
+  permissions,
   onSearchNew,
   onSelect,
   onClose,
@@ -19,6 +28,15 @@ export function PrinterPicker({
   const isLoading = status === "loading";
   const isScanning = status === "scanning";
   const isConnecting = status === "connecting";
+  const [isSlowSearch, setIsSlowSearch] = useState(false);
+
+  // a janela do navegador não abriu (ou não respondeu) depois de alguns segundos: mostra o que conferir
+  useEffect(() => {
+    setIsSlowSearch(false);
+    if (!isScanning) return;
+    const timer = setTimeout(() => setIsSlowSearch(true), SLOW_SEARCH_HINT_MS);
+    return () => clearTimeout(timer);
+  }, [isScanning]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -33,6 +51,38 @@ export function PrinterPicker({
               <ActivityIndicator size="small" color={colors.primary} />
               <Text style={styles.hint}>{isConnecting ? "Conectando..." : isScanning ? "Escolha a impressora na janela do navegador..." : "Carregando impressoras..."}</Text>
             </View>
+          )}
+
+          {permissions && (
+            <View style={styles.permissionBox}>
+              {permissions.isPending ? (
+                <>
+                  <Text style={styles.hint}>
+                    No Android, o Bluetooth do site precisa da Localização liberada pro Chrome. Toque em Liberar
+                    Bluetooth antes de procurar.
+                  </Text>
+                  {LOCATION_STATE_LABEL[permissions.locationState] ? (
+                    <Text style={styles.hint}>Localização: {LOCATION_STATE_LABEL[permissions.locationState]}</Text>
+                  ) : null}
+                  <Button
+                    label={permissions.isRequesting ? "Liberando..." : "Liberar Bluetooth"}
+                    onPress={permissions.onRequest}
+                    disabled={permissions.isRequesting}
+                  />
+                </>
+              ) : null}
+              {permissions.message ? <Text style={styles.hint}>{permissions.message}</Text> : null}
+              <Text style={styles.hint}>
+                A permissão &quot;Dispositivos por perto&quot; o próprio Chrome pede quando abre a janela de Bluetooth.
+              </Text>
+            </View>
+          )}
+
+          {isScanning && isSlowSearch && (
+            <Text style={styles.hint}>
+              A janela de Bluetooth do Chrome não apareceu? Confira em Configurações &gt; Apps &gt; Chrome &gt; Permissões se
+              &quot;Dispositivos por perto&quot; e &quot;Localização&quot; estão permitidos, ligue a Localização e tente de novo.
+            </Text>
           )}
 
           <ScrollView style={styles.list}>
@@ -59,9 +109,9 @@ export function PrinterPicker({
           </ScrollView>
 
           <Button
-            label={isScanning ? "Procurando..." : "Procurar nova impressora"}
+            label="Procurar nova impressora"
             onPress={onSearchNew}
-            disabled={isScanning || isConnecting}
+            disabled={isConnecting}
           />
           <Button label="Fechar" variant="secondary" onPress={onClose} />
         </Pressable>

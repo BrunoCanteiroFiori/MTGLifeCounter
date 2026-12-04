@@ -67,6 +67,8 @@ export function useBluetoothPrinter() {
 
   const webLinkRef = useRef<WebPrinterLink | null>(null);
   const webDevicesRef = useRef(new Map<string, WebBluetoothDevice>());
+  // a janela do navegador pode nunca responder (ex.: permissão do Android travada): só a busca mais recente conta
+  const searchIdRef = useRef(0);
 
   /** Lista as impressoras já autorizadas neste site, sem abrir a janela do navegador. */
   const loadKnownPrinters = useCallback(async () => {
@@ -75,7 +77,8 @@ export function useBluetoothPrinter() {
       setError(UNSUPPORTED_MESSAGE);
       return;
     }
-    setStatus((current) => (current === "idle" ? "loading" : current));
+    searchIdRef.current += 1; // abrir o modal de novo destrava uma busca que ficou pendurada
+    setStatus((current) => (current === "idle" || current === "scanning" ? "loading" : current));
     const [authorized, lastId] = await Promise.all([getAuthorizedWebPrinters(), loadLastPrinterId()]);
     for (const device of authorized) webDevicesRef.current.set(device.id, device);
     setLastPrinterId(lastId);
@@ -93,19 +96,21 @@ export function useBluetoothPrinter() {
       return null;
     }
     const request = requestWebPrinter();
+    const searchId = ++searchIdRef.current;
     setError(null);
     setStatus("scanning");
     try {
       const found = await request;
+      if (searchId !== searchIdRef.current) return null;
       webDevicesRef.current.set(found.id, found);
       const printer = toPrinterDevice(found);
       setDevices((current) => [printer, ...current.filter((device) => device.id !== printer.id)]);
       return printer;
     } catch (e) {
-      if (!isWebChooserCancel(e)) setError(webBluetoothErrorMessage(e));
+      if (searchId === searchIdRef.current && !isWebChooserCancel(e)) setError(webBluetoothErrorMessage(e));
       return null;
     } finally {
-      setStatus("idle");
+      if (searchId === searchIdRef.current) setStatus("idle");
     }
   }, []);
 
