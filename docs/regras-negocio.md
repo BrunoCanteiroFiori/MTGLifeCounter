@@ -91,12 +91,25 @@ Fonte da verdade: [gameReducer.ts](../src/context/gameReducer.ts). Toda regra ab
 - Escrita usa `withoutResponse` quando a characteristic suporta (15ms entre chunks pra não estourar buffer da impressora), senão `withResponse`.
 - Avanço de papel `ESC d 3` é anexado no envio (`useBluetoothPrinter.print`), não faz parte de `convertCardForPrint`.
 
+## Contador no celular (salas)
+
+- Opcional: a mesa (`GameScreen`, botão 📱 → `SyncModal`) cria uma sala com código de 4 caracteres (sem O/0 e I/1) e mostra QR/link para `/jogador?sala=CODIGO`. Cada celular escolhe o lugar (painel) e vê só aquele painel, em tela cheia e de frente (`RemotePlayerScreen`, o mesmo `PlayerCard` da mesa). A tela do celular fica acesa (Wake Lock) enquanto o painel está aberto.
+- **A mesa é a dona do estado.** O celular nunca altera o jogo direto: manda a ação do `gameReducer`, o servidor repassa pra mesa, a mesa aplica e publica o estado inteiro de volta pra todos os celulares da sala (`useSyncHost`). O servidor ([sync-server.mjs](../server/sync-server.mjs)) não conhece regra de jogo: só guarda o último estado da sala e faz o meio de campo.
+- **O que o celular pode fazer** (`isAllowedRemoteAction` em [remoteActions.ts](../src/utils/remoteActions.ts)): só ações sobre o próprio painel (vida, cor, arte do commander, dano de comandante recebido, veneno, mana, contadores), com os campos validados; passar o turno e marcar a land só quando é a vez dele. Novo jogo, sorteio do 1º jogador e opções ficam só na mesa. O resto é ignorado (e confirmado, pra não ficar preso na fila do celular).
+- **Resposta imediata no celular:** a ação aparece na hora, aplicada por cima do último estado da mesa, e sai da fila quando a mesa confirma (`acks` por aparelho, com número de sequência). Se a conexão cair, o celular reenvia o que falta ao voltar; a mesa ignora sequência repetida, então a mesma ação nunca é aplicada duas vezes.
+- **Reconexão:** celular bloqueado, troca de rede ou servidor reiniciado não exigem recarregar nada: os dois lados tentam de novo sozinhos (1s, 2s, 4s... até 15s, e na hora em que o app volta pra frente). A mesa guarda a sala (código + token) por 2h: recarregar a página volta na mesma sala, e se o servidor perdeu a sala ela é recriada com o mesmo código.
+- **Lugar do celular:** guardado por sala (id do jogador + posição). Se a mesa recarregar (ids de jogador novos), o celular continua na mesma posição da mesa. Começar um jogo novo mantém os lugares.
+- **Resto da mesa no celular, só leitura** (`TableOverview`): uma faixa acima do painel mostra os outros jogadores em sentido horário (vida, ☠ veneno, ⚔ maior dano de comandante recebido, borda dourada em quem está com a vez, 👑 no 1º jogador). Tocar abre os detalhes (veneno, dano de comandante recebido de cada adversário, contadores e mana) sem nenhum controle de alterar. Mesmo se alguém forjar uma ação, a mesa recusa qualquer ação sobre outro painel.
+- Cronômetro do turno: o estado vem com o relógio da mesa (`sentAt`) e o celular corrige a diferença de relógio.
+- Encerrar sala na mesa avisa os celulares ("A mesa encerrou esta sala"). Sala sem mesa conectada por 2h, ou sem nenhuma mensagem por 12h, é apagada do servidor.
+- Disponível no web publicado (mesmo endereço do site, em `/sync`). No app nativo só aparece com `EXPO_PUBLIC_SYNC_URL` (e `EXPO_PUBLIC_WEB_URL` pro link/QR) configurados.
+
 ## Divergências em relação ao CLAUDE.md
 
 - CLAUDE.md prevê "fluxo de configuração inicial → jogo" com tela de setup separada; a implementação usa um modal de novo jogo (`NewGameModal`) sobre a própria `GameScreen`, não uma rota separada.
 - CLAUDE.md não documenta os domínios de busca/tradução/impressão de token — são adições reais do código sem contrapartida nas regras de arquitetura.
 - `useBluetoothPrinter` usa `navigator.bluetooth` — hook de infraestrutura fora do padrão puro de `hooks/` do CLAUDE.md, pois encapsula I/O de hardware.
-- `@react-native-async-storage/async-storage` está instalado mas não usado — não constitui persistência (CLAUDE.md permite persistência só se pedida explicitamente).
+- `@react-native-async-storage/async-storage` guarda só preferências e dados de reconexão (artes de commander, opções, sala da mesa e lugar do celular), não a partida.
 
 ## Layout da grade e modal de token
 

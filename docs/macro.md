@@ -48,10 +48,10 @@ O alvo é a **web como PWA**: `npm run build:web` gera `dist/` pra subir em qual
 
 ## Limites conhecidos
 
-- Sem rede persistente exceto chamadas pontuais (Scryfall search, MyMemory translate) — falha de rede degrada graciosamente (retorna vazio/texto original), não quebra o app.
+- Sem rede persistente exceto chamadas pontuais (Scryfall search, MyMemory translate) e, só com sala aberta, o WebSocket do contador no celular (`/sync`, serviço `mtg-sync`) — falha de rede degrada graciosamente (retorna vazio/texto original, ou a sala reconecta sozinha), não quebra o app.
 - Impressão só por Web Bluetooth (Chrome/Edge, site em HTTPS; Safari/iPhone não tem); impressoras Bluetooth Classic (SPP) não são suportadas. Conexão não é persistida entre sessões (sem AsyncStorage).
 - `GameScreen` aplica safe-area insets pra respeitar notch/cutout.
-- Sem testes automatizados no repositório.
-- Sem navegação multi-tela real (expo-router configurado mas só uma rota, `index`).
+- Testes automatizados só do servidor de salas (`npm run test:sync`).
+- Duas rotas: `index` (a mesa) e `jogador` (o celular de um jogador numa sala).
 
 Ver também: [micro.md](micro.md) (estrutura de pastas e componentes) e [regras-negocio.md](regras-negocio.md) (regras e invariantes).

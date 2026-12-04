@@ -1,8 +1,12 @@
 // Servidor estático mínimo pra testar o build web (dist/) localmente: node scripts/serve-web.mjs [porta]
 // Em produção use o servidor de sua preferência (nginx, Caddy...) com HTTPS: o service worker e a instalação exigem.
+// Também atende as salas (WebSocket em /sync), pra testar o contador no celular na rede de casa:
+// abra http://<ip-do-pc>:<porta> nos celulares.
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
+
+import { createSyncServer } from "../server/sync-server.mjs";
 
 const dist = join(process.cwd(), "dist");
 const port = Number(process.argv[2] ?? 8080);
@@ -17,7 +21,7 @@ const types = {
   ".css": "text/css; charset=utf-8",
 };
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   const pathname = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
   let file = normalize(join(dist, pathname));
   if (!file.startsWith(dist)) return response.writeHead(403).end();
@@ -29,4 +33,10 @@ createServer((request, response) => {
     "Cache-Control": isShell ? "no-cache" : "public, max-age=31536000, immutable",
   });
   createReadStream(file).pipe(response);
-}).listen(port, () => console.log(`MTG Life Counter em http://localhost:${port}`));
+});
+
+// salas: o upgrade pra WebSocket em /sync vai pro mesmo servidor de sincronização usado em produção
+const sync = createSyncServer();
+server.on("upgrade", (request, socket, head) => sync.server.emit("upgrade", request, socket, head));
+
+server.listen(port, () => console.log(`MTG Life Counter em http://localhost:${port} (salas em ws://localhost:${port}/sync)`));
