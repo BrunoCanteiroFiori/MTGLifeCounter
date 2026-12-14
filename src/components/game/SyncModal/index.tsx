@@ -27,7 +27,7 @@ const STATUS_COLOR: Record<SyncStatus, string> = {
 const QR_MAX_SIZE = 220;
 
 /** Mesa central: cria a sala, mostra o código/QR pros celulares e quem já está conectado em cada lugar. */
-export function SyncModal({ sync, players, onClose, onJoinAsPlayer }: SyncModalProps) {
+export function SyncModal({ sync, players, onClose, onJoinAsPlayer, onCreatePhoneRoom, creatingPhoneRoom, phoneRoomError }: SyncModalProps) {
   const screen = useResponsive();
   const [copied, setCopied] = useState(false);
   const link = sync.code ? playerJoinUrl(sync.code) : null;
@@ -62,13 +62,37 @@ export function SyncModal({ sync, players, onClose, onJoinAsPlayer }: SyncModalP
 
             {!sync.active ? (
               <>
+                {/* celular: o padrão é jogar nele, não virar a mesa (aparelho no centro da mesa) */}
+                <View style={styles.choice}>
+                  <Text style={styles.choiceTitle}>Jogar com este celular</Text>
+                  <Text style={styles.subtitle}>
+                    Cria uma sala sem mesa com este jogo e abre o seu painel aqui. Os outros entram pelo código ou QR, cada um
+                    no próprio celular.
+                  </Text>
+                  <Button
+                    variant={screen.isMobile ? "primary" : "secondary"}
+                    label={creatingPhoneRoom ? "Criando a sala..." : "Criar sala e jogar neste celular"}
+                    disabled={creatingPhoneRoom}
+                    onPress={onCreatePhoneRoom}
+                  />
+                  {phoneRoomError ? <Text style={styles.subtitle}>{phoneRoomError}</Text> : null}
+                </View>
+                <View style={styles.choice}>
+                  <Text style={styles.choiceTitle}>Este aparelho é a mesa</Text>
+                  <Text style={styles.subtitle}>Fica no centro mostrando todos os painéis (tablet, notebook, TV).</Text>
+                  <Button
+                    variant={screen.isMobile ? "secondary" : "primary"}
+                    label="Criar sala com este aparelho de mesa"
+                    disabled={creatingPhoneRoom}
+                    onPress={sync.start}
+                  />
+                </View>
                 <View style={styles.buttons}>
                   <Button variant="secondary" label="Fechar" onPress={onClose} />
-                  <Button variant="primary" label="Criar sala" onPress={sync.start} />
                 </View>
                 <Pressable accessibilityRole="link" onPress={onJoinAsPlayer} hitSlop={8}>
                   <Text style={styles.joinLink}>
-                    Este aparelho é o celular de um jogador? Entrar numa sala, ou criar uma sala sem mesa
+                    Já tem uma sala? Entrar com o código
                   </Text>
                 </Pressable>
               </>
