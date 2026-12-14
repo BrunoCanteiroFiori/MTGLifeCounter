@@ -44,6 +44,7 @@ export function PlayerCard({
   landPlayed,
   onMarkLandPlayed,
   onAdjustLife,
+  lifeLockLabel,
   onSetColor,
   onSetCommanderArts,
   onAdjustCommanderDamage,
@@ -147,7 +148,12 @@ export function PlayerCard({
             ) : null}
 
             <View style={styles.lifeArea}>
-              <LifeCounter life={player.life} onIncrement={onAdjustLife} onDecrement={(n) => onAdjustLife(-n)} />
+              <LifeCounter
+                life={player.life}
+                onIncrement={onAdjustLife}
+                onDecrement={(n) => onAdjustLife(-n)}
+                lockLabel={lifeLockLabel}
+              />
             </View>
 
             {player.poison > 0 || maxCommanderDamage > 0 ? (

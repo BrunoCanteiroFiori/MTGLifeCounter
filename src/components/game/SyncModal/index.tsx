@@ -67,7 +67,9 @@ export function SyncModal({ sync, players, onClose, onJoinAsPlayer }: SyncModalP
                   <Button variant="primary" label="Criar sala" onPress={sync.start} />
                 </View>
                 <Pressable accessibilityRole="link" onPress={onJoinAsPlayer} hitSlop={8}>
-                  <Text style={styles.joinLink}>Este aparelho é o celular de um jogador? Entrar numa sala</Text>
+                  <Text style={styles.joinLink}>
+                    Este aparelho é o celular de um jogador? Entrar numa sala, ou criar uma sala sem mesa
+                  </Text>
                 </Pressable>
               </>
             ) : (
@@ -123,8 +125,21 @@ export function SyncModal({ sync, players, onClose, onJoinAsPlayer }: SyncModalP
                   </Text>
                 ) : null}
 
+                {/* a mesa pode sair sem acabar com a sala: os celulares seguem sozinhos, com o mesmo código */}
+                <Text style={styles.subtitle}>
+                  Vai desligar a mesa? "Deixar com os celulares" mantém a sala e o jogo como estão: cada celular segue
+                  sozinho, e qualquer um pode começar jogo novo ou sortear o 1º.
+                </Text>
                 <View style={styles.buttons}>
                   <Button variant="danger" label="Encerrar sala" onPress={sync.stop} />
+                  <Button
+                    variant="secondary"
+                    label="Deixar com os celulares"
+                    disabled={sync.status !== "online"}
+                    onPress={() => {
+                      if (sync.handOff()) onClose();
+                    }}
+                  />
                   <Button variant="primary" label="Pronto" onPress={onClose} />
                 </View>
               </>

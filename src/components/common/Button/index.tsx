@@ -4,9 +4,11 @@ import { Pressable, Text } from "react-native";
 import { styles, variantStyles } from "./styles";
 import { ButtonProps } from "./types";
 
-export function Button({ label, onPress, variant = "primary", disabled, icon }: ButtonProps) {
+export function Button({ label, onPress, variant = "primary", disabled, icon, accessibilityLabel }: ButtonProps) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled}
       style={[styles.base, variantStyles[variant], disabled && styles.disabled]}

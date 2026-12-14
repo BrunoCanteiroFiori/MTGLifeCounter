@@ -1,5 +1,6 @@
-import { DEFAULT_CONFIG, EMPTY_MANA_POOL } from "@/constants/defaults";
+import { DEFAULT_CONFIG, EMPTY_MANA_POOL, HISTORY_MAX_ENTRIES, HISTORY_MERGE_WINDOW_MS } from "@/constants/defaults";
 import { CommanderArt, GameState, MAX_COMMANDERS, ManaColor } from "@/types/game";
+import { recordHistory } from "@/utils/history";
 import {
   createPlayer,
   createPlayers,
@@ -9,7 +10,7 @@ import {
   passesRoundStart,
 } from "@/utils/players";
 
-export type GameAction =
+type GameActionBody =
   | { type: "START_NEW_GAME"; playerCount: number; initialLife: number; initials: string[] }
   | { type: "SET_PLAYER_COLOR"; playerId: string; color: string }
   | { type: "SET_COMMANDER_ARTS"; playerId: string; arts: CommanderArt[] }
@@ -27,6 +28,13 @@ export type GameAction =
   | { type: "ADJUST_CUSTOM_COUNTER"; playerId: string; counterId: string; delta: number }
   | { type: "REMOVE_CUSTOM_COUNTER"; playerId: string; counterId: string };
 
+/**
+ * Ação do jogo. `fromPhone` é marcado pela mesa nas ações que vieram do celular de um jogador (só aparece no histórico).
+ * `at` é o horário da ação: na sala sem mesa o servidor carimba cada ação, e todos os celulares aplicam a mesma ação com
+ * o mesmo horário e chegam no mesmo estado (cronômetro, histórico e ids novos). Sem `at` vale o relógio deste aparelho.
+ */
+export type GameAction = GameActionBody & { fromPhone?: boolean; at?: number };
+
 export const initialGameState: GameState = {
   config: DEFAULT_CONFIG,
   players: createPlayers(DEFAULT_CONFIG.playerCount, DEFAULT_CONFIG.initialLife),
@@ -35,6 +43,7 @@ export const initialGameState: GameState = {
   turnStartedAt: null,
   turnNumber: 0,
   landPlayed: false,
+  history: [],
 };
 
 function mapPlayer(state: GameState, playerId: string, fn: (p: GameState["players"][number]) => GameState["players"][number]): GameState {
@@ -44,21 +53,30 @@ function mapPlayer(state: GameState, playerId: string, fn: (p: GameState["player
   };
 }
 
-function resizePlayers(players: GameState["players"], count: number, initialLife: number): GameState["players"] {
+function resizePlayers(players: GameState["players"], count: number, initialLife: number, now: number): GameState["players"] {
   if (count === players.length) return players;
   if (count < players.length) return players.slice(0, count);
 
   const extra = Array.from({ length: count - players.length }, (_, i) =>
-    createPlayer(players.length + i, initialLife)
+    createPlayer(players.length + i, initialLife, now)
   );
   return [...players, ...extra];
 }
 
+/** Aplica a ação e registra no histórico o que ela mudou (ver recordHistory). */
 export function gameReducer(state: GameState, action: GameAction): GameState {
+  const now = action.at ?? Date.now();
+  return recordHistory(state, applyAction(state, action, now), action, now, {
+    mergeWindowMs: HISTORY_MERGE_WINDOW_MS,
+    maxEntries: HISTORY_MAX_ENTRIES,
+  });
+}
+
+function applyAction(state: GameState, action: GameAction, now: number): GameState {
   switch (action.type) {
     case "START_NEW_GAME": {
       // ajusta os assentos, aplica as iniciais e zera a partida (quem continua mantém id e cor)
-      const players = resizePlayers(state.players, action.playerCount, action.initialLife).map((p, index) => ({
+      const players = resizePlayers(state.players, action.playerCount, action.initialLife, now).map((p, index) => ({
         ...p,
         name: normalizeInitials(action.initials[index] ?? "", index),
         life: action.initialLife,
@@ -76,6 +94,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         turnStartedAt: null,
         turnNumber: 0,
         landPlayed: false,
+        history: [],
       };
     }
 
@@ -104,7 +123,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             ...state,
             firstPlayerId: action.playerId,
             currentTurnPlayerId: action.playerId,
-            turnStartedAt: Date.now(),
+            turnStartedAt: now,
             turnNumber: 1,
             landPlayed: false,
           }
@@ -122,7 +141,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         currentTurnPlayerId: nextPlayerId,
-        turnStartedAt: Date.now(),
+        turnStartedAt: now,
         turnNumber,
         landPlayed: false,
       };
@@ -174,7 +193,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ...p,
         customCounters: [
           ...p.customCounters,
-          { id: `counter-${Date.now()}`, label: action.label, value: 0 },
+          { id: `counter-${now}`, label: action.label, value: 0 },
         ],
       }));
 

@@ -6,6 +6,7 @@ import { ROOM_CODE_PATTERN, randomClientId } from "@/utils/syncConfig";
 const HOST_ROOM_KEY = "mtglc:sync-host-room:v1";
 const CLIENT_ID_KEY = "mtglc:sync-client-id:v1";
 const SEAT_KEY_PREFIX = "mtglc:sync-seat:v1:";
+const ROOM_TOKEN_KEY_PREFIX = "mtglc:sync-room-token:v1:";
 
 /** Sala da mesa só volta sozinha se for recente (o servidor apaga sala sem mesa depois de 2h). */
 const HOST_ROOM_MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -63,4 +64,17 @@ export async function loadSeat(code: string): Promise<SavedSeat | null> {
 
 export function saveSeat(code: string, seat: SavedSeat | null): Promise<void> {
   return writeJson(SEAT_KEY_PREFIX + code, seat);
+}
+
+/**
+ * Token de uma sala sem mesa, por código: se o servidor reiniciar e perder a sala, o celular que tem o token recria
+ * com o mesmo código e manda o estado que tinha (os outros celulares voltam pra ela sozinhos).
+ */
+export async function loadRoomToken(code: string): Promise<string | null> {
+  const value = await readJson(ROOM_TOKEN_KEY_PREFIX + code);
+  return typeof value === "string" && /^[a-f0-9]{32}$/.test(value) ? value : null;
+}
+
+export function saveRoomToken(code: string, token: string | null): Promise<void> {
+  return writeJson(ROOM_TOKEN_KEY_PREFIX + code, token);
 }

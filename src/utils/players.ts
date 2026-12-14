@@ -67,9 +67,13 @@ export function commanderDamageSources(player: Player, opponent: Player): Comman
   return sources;
 }
 
-export function createPlayer(index: number, initialLife: number): Player {
+/**
+ * `seed` (horário da ação que criou o assento) deixa o id igual em todo aparelho que aplicar a mesma ação (sala sem mesa);
+ * sem ele o id leva um pedaço aleatório.
+ */
+export function createPlayer(index: number, initialLife: number, seed?: number): Player {
   return {
-    id: `player-${index}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: seed === undefined ? `player-${index}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` : `player-${index}-${seed}`,
     name: defaultInitials(index),
     life: initialLife,
     color: colorForIndex(index),
