@@ -17,11 +17,14 @@ services:
     depends_on:
       - mtg-sync
 
-  # salas do contador no celular (WebSocket); o nginx do app repassa /sync pra cá, não precisa de porta aberta
+  # salas do contador no celular (WebSocket) e o painel /adm; o nginx do app repassa /sync e /adm pra cá,
+  # não precisa de porta aberta. ADMIN_TOKEN (senha do painel) vem do .env gerado pelo deploy; vazio = painel desligado.
   mtg-sync:
     image: ${MTG_SYNC_IMAGE:-ghcr.io/brunocanteirofiori/mtglifecounter-sync:latest}
     container_name: mtg-life-counter-sync
     restart: unless-stopped
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
 
   caddy:
     profiles: ["caddy"]

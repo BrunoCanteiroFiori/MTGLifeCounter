@@ -14,7 +14,7 @@ import { SavedSeat, loadClientId, loadRoomToken, loadSeat, saveRoomToken, saveSe
  * Por que o aparelho não está acompanhando a sala (null = tudo certo). "lost": o servidor perdeu a sala (reiniciou) e
  * este aparelho não tem estado pra mandar; espera outro aparelho trazer o dele.
  */
-export type RoomProblem = "room-not-found" | "closed" | "replaced" | "lost" | null;
+export type RoomProblem = "room-not-found" | "closed" | "closed-by-admin" | "replaced" | "lost" | null;
 
 /** Quem está mexendo na vida de um jogador agora, bloqueando este aparelho (null = livre). */
 export type LifeLockHolder = "table" | "other-phone" | null;
@@ -215,7 +215,7 @@ export function useRoomSync(code: string | null, options: RoomSyncOptions = {}) 
           setPeers(message.peers);
           break;
         case "closed":
-          setProblem("closed");
+          setProblem(message.by === "admin" ? "closed-by-admin" : "closed");
           break;
         case "error":
           if (message.code === "room-not-found") setProblem("room-not-found");

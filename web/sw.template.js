@@ -61,6 +61,8 @@ self.addEventListener("fetch", (event) => {
   // Scryfall, tradução etc.: sempre direto da rede, sem cache do app
   if (url.origin !== self.location.origin) return;
   if (url.pathname === "/sw.js") return;
+  // painel de administração (servidor das salas): fora do app, nunca em cache nem no lugar do index.html
+  if (url.pathname === "/adm" || url.pathname.startsWith("/adm/")) return;
   if (request.mode === "navigate") {
     event.respondWith(handleNavigation(request));
     return;

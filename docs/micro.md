@@ -11,6 +11,9 @@ app/
 server/
   sync-server.mjs      # WebSocket das salas (sem dependências): ordena as ações de todos os aparelhos, guarda foto + ações, decide a trava da vida, encerra/expira salas
   sync-server.test.mjs # testes do servidor (npm run test:sync)
+  admin.mjs            # painel de administração /adm: login pela senha ADMIN_TOKEN, sessão de 2h, salas em tempo real e exclusão
+  admin/               # página do painel (index.html + admin.js, sem dependências)
+  admin.test.mjs       # testes do painel (npm run test:sync)
 
 public/              # manifest.webmanifest, ícones e index.html (template do Expo pro web, com as meta tags de PWA)
 web/sw.template.js   # service worker; o build preenche versão e lista de arquivos
