@@ -1,13 +1,24 @@
 // Servidor de sincronização das salas: cada jogador acompanha e mexe no próprio painel pelo celular.
 //
-// A mesa central (host) é a dona do estado do jogo. Os celulares só mandam ações (as mesmas do gameReducer);
-// o servidor repassa pro host, o host aplica, e o estado novo volta pra todos os celulares da sala.
-// O servidor não conhece as regras do jogo: só guarda o último estado de cada sala e faz o meio de campo.
+// Dois tipos de sala:
+//
+// - Sala da mesa ("host"): a mesa central é a dona do estado do jogo. Os celulares só mandam ações (as mesmas do
+//   gameReducer); o servidor repassa pro host, o host aplica, e o estado novo volta pra todos os celulares da sala.
+//
+// - Sala sem mesa ("shared"): não existe aparelho central. O servidor é o juiz da ordem: numera as ações de todos os
+//   celulares (n = 1, 2, 3...), carimba o horário dele (`at`) e repassa a mesma sequência pra todo mundo; cada
+//   celular aplica a sequência com o mesmo gameReducer e chega no mesmo estado. O servidor guarda uma foto do estado
+//   (`snapshot`, mandada por um celular) e as ações depois dela, pra quem entra ou volta depois. A trava da vida
+//   também é decidida aqui, porque é o servidor que vê a ordem em que os pedidos chegam.
+//
+// Nos dois casos o servidor não conhece as regras do jogo (só o mínimo da trava da vida: tipo ADJUST_LIFE e playerId).
 //
 // WebSocket em GET /sync, sem dependências (só Node 22). Sem banco: as salas vivem em memória.
 //   host:    /sync?role=host                         cria sala nova  -> { t: "room", code, token }
 //            /sync?role=host&code=ABCD&token=...     volta pra sala (ou recria com o mesmo código se o servidor reiniciou)
 //   jogador: /sync?role=player&code=ABCD&client=<id estável do aparelho>
+//            /sync?role=player&create=1&client=...   cria sala sem mesa (o celular manda a foto inicial logo depois)
+//            /sync?role=player&code=ABCD&client=...&token=...   sala sem mesa: se o servidor reiniciou, recria com o mesmo código
 //
 // Uso: node server/sync-server.mjs   (porta em PORT, padrão 8787; caminho em SYNC_PATH, padrão /sync)
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
@@ -34,7 +45,14 @@ export const LIMITS = {
   /** sala some depois disso sem nenhuma mensagem */
   idleRoomMs: 12 * 60 * 60 * 1000,
   heartbeatMs: 25 * 1000,
+  /** sala sem mesa: pede uma foto nova do estado a cada tantas ações (quem entra depois não precisa de todas) */
+  snapshotEvery: 50,
+  /** sala sem mesa: trava da vida (igual a LIFE_EDIT_LOCK_MS em src/constants/defaults.ts) */
+  lifeLockMs: 2500,
 };
+
+/** Fechamento: a mesa passou a sala pros celulares (sala virou "sem mesa"); a mesa não deve reconectar. */
+const HANDED_OFF_CLOSE_CODE = 4002;
 
 // ---------------------------------------------------------------------------------------------------------------
 // WebSocket mínimo (RFC 6455): só texto, com fragmentação, ping/pong e close. Suficiente pra JSON pequeno.
@@ -217,6 +235,27 @@ function newCode(rooms) {
   return null;
 }
 
+function newRoom(code, token, kind, time) {
+  return {
+    code,
+    token,
+    kind,
+    host: null,
+    clients: new Map(),
+    // sala da mesa: último estado publicado pela mesa (texto da mensagem, repassado como veio)
+    state: null,
+    hostAwaySince: null,
+    // sala sem mesa
+    snapshot: null,
+    ops: [],
+    lastN: 0,
+    acks: new Map(),
+    lifeLocks: {},
+    emptySince: kind === "shared" ? time : null,
+    lastActivity: time,
+  };
+}
+
 function sameToken(a, b) {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
@@ -224,11 +263,16 @@ function sameToken(a, b) {
 }
 
 export function createSyncHub({ now = () => Date.now() } = {}) {
-  /** @type {Map<string, {code: string, token: string, host: WsConnection | null, clients: Map<WsConnection, {clientId: string, playerId: string | null}>, state: string | null, hostAwaySince: number | null, lastActivity: number}>} */
+  /** @type {Map<string, ReturnType<typeof newRoom>>} */
   const rooms = new Map();
 
   const peersOf = (room) => [...room.clients.values()].map(({ clientId, playerId }) => ({ clientId, playerId }));
-  const notifyPeers = (room) => room.host?.send({ t: "peers", peers: peersOf(room) });
+  /** Quem está em cada lugar: pra mesa (sala da mesa) ou pra todos os celulares (sala sem mesa). */
+  const notifyPeers = (room) => {
+    const message = { t: "peers", peers: peersOf(room) };
+    if (room.kind === "shared") broadcast(room, JSON.stringify(message));
+    else room.host?.send(message);
+  };
   const broadcast = (room, text) => {
     for (const conn of room.clients.keys()) conn.sendRaw(text);
   };
@@ -240,11 +284,12 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
 
     if (code && token && CODE_PATTERN.test(code) && TOKEN_PATTERN.test(token)) {
       const existing = rooms.get(code);
-      if (existing && sameToken(existing.token, token)) {
+      // sala que a mesa já passou pros celulares não volta a ser dela: cria outra
+      if (existing && existing.kind === "host" && sameToken(existing.token, token)) {
         room = existing;
       } else if (!existing && rooms.size < LIMITS.maxRooms) {
         // servidor reiniciou: recria a sala com o mesmo código, assim o QR que está na mesa continua valendo
-        room = { code, token, host: null, clients: new Map(), state: null, hostAwaySince: null, lastActivity: now() };
+        room = newRoom(code, token, "host", now());
         rooms.set(code, room);
       }
     }
@@ -252,15 +297,7 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
     if (!room) {
       const fresh = rooms.size < LIMITS.maxRooms ? newCode(rooms) : null;
       if (!fresh) return conn.send({ t: "error", code: "server-full" }), conn.close(1013), null;
-      room = {
-        code: fresh,
-        token: randomBytes(16).toString("hex"),
-        host: null,
-        clients: new Map(),
-        state: null,
-        hostAwaySince: null,
-        lastActivity: now(),
-      };
+      room = newRoom(fresh, randomBytes(16).toString("hex"), "host", now());
       rooms.set(fresh, room);
     }
 
@@ -288,10 +325,13 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
           for (const client of room.clients.keys()) client.close(4000);
           rooms.delete(room.code);
           conn.close(1000);
+        } else if (message.t === "handoff") {
+          handOff(room, message);
+          conn.close(HANDED_OFF_CLOSE_CODE);
         }
       },
       close() {
-        if (room.host !== conn) return;
+        if (room.host !== conn || room.kind !== "host") return;
         room.host = null;
         room.hostAwaySince = now();
         broadcast(room, JSON.stringify({ t: "host", online: false }));
@@ -299,11 +339,128 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
     };
   }
 
+  // -------------------------------------------------------------------------------------------------------------
+  // Sala sem mesa
+
+  const welcomeShared = (room, conn, clientId) => {
+    conn.send({
+      t: "welcome",
+      code: room.code,
+      kind: "shared",
+      token: room.token,
+      hasState: room.snapshot !== null,
+      ack: room.acks.get(clientId) ?? 0,
+      now: now(),
+    });
+  };
+
+  const syncMessage = (room) =>
+    JSON.stringify({
+      t: "sync",
+      n: room.snapshot.n,
+      state: room.snapshot.state,
+      ops: room.ops,
+      lifeLocks: liveLocks(room),
+      now: now(),
+    });
+
+  /** Travas que ainda valem (as vencidas saem). */
+  const liveLocks = (room) => {
+    const time = now();
+    for (const [playerId, lock] of Object.entries(room.lifeLocks)) if (lock.until <= time) delete room.lifeLocks[playerId];
+    return room.lifeLocks;
+  };
+
+  /** A mesa passa a sala pros celulares: vira sala sem mesa, começando do estado atual da mesa. */
+  function handOff(room, message) {
+    if (!message.state || typeof message.state !== "object") return;
+    room.kind = "shared";
+    room.snapshot = { n: 0, state: message.state };
+    room.ops = [];
+    room.lastN = 0;
+    room.lifeLocks = {};
+    room.acks = new Map();
+    if (message.acks && typeof message.acks === "object") {
+      for (const [clientId, seq] of Object.entries(message.acks)) if (Number.isSafeInteger(seq)) room.acks.set(clientId, seq);
+    }
+    room.state = null;
+    room.host = null;
+    room.hostAwaySince = null;
+    room.emptySince = room.clients.size === 0 ? now() : null;
+    const sync = syncMessage(room);
+    for (const [client, info] of room.clients) {
+      welcomeShared(room, client, info.clientId);
+      client.sendRaw(sync);
+    }
+    notifyPeers(room);
+  }
+
+  function sharedAction(room, conn, info, message) {
+    if (!Number.isSafeInteger(message.seq) || !message.action || typeof message.action !== "object") return;
+    const action = message.action;
+    const last = room.acks.get(info.clientId) ?? 0;
+    // reenvio depois de reconectar: já entrou na sequência
+    if (message.seq <= last) return conn.send({ t: "ack", seq: last });
+    room.acks.set(info.clientId, message.seq);
+    // sala ainda sem estado (servidor reiniciou e ninguém mandou a foto): não há onde aplicar
+    if (!room.snapshot) return conn.send({ t: "ack", seq: message.seq });
+
+    const time = now();
+    let lifeLocks;
+    if (action.type === "ADJUST_LIFE" && typeof action.playerId === "string") {
+      const lock = liveLocks(room)[action.playerId];
+      // vida na mão de outro celular: recusa (o celular desfaz a mudança ao receber o ack)
+      if (lock && lock.owner !== info.clientId) {
+        return conn.send({ t: "ack", seq: message.seq, lifeLocks: room.lifeLocks, now: time });
+      }
+      room.lifeLocks[action.playerId] = { owner: info.clientId, until: time + LIMITS.lifeLockMs };
+      lifeLocks = room.lifeLocks;
+    }
+
+    room.lastN += 1;
+    const op = { t: "op", n: room.lastN, clientId: info.clientId, playerId: info.playerId, seq: message.seq, at: time, action };
+    room.ops.push(op);
+    broadcast(room, JSON.stringify(lifeLocks ? { ...op, lifeLocks } : op));
+    // de tempos em tempos pede a quem mandou (está online) uma foto do estado, pra lista de ações não crescer sem fim
+    if (room.ops.length % LIMITS.snapshotEvery === 0) conn.send({ t: "need-snapshot" });
+  }
+
+  function sharedSnapshot(room, message) {
+    if (!Number.isSafeInteger(message.n) || message.n < 0 || !message.state || typeof message.state !== "object") return;
+    if (!room.snapshot) {
+      // primeira foto (sala nova, ou o servidor reiniciou e um celular trouxe o estado que tinha)
+      room.snapshot = { n: message.n, state: message.state };
+      room.ops = [];
+      room.lastN = message.n;
+      const sync = syncMessage(room);
+      for (const client of room.clients.keys()) client.sendRaw(sync);
+      return;
+    }
+    if (message.n <= room.snapshot.n || message.n > room.lastN) return;
+    room.snapshot = { n: message.n, state: message.state };
+    room.ops = room.ops.filter((op) => op.n > message.n);
+  }
+
   function connectPlayer(conn, params) {
-    const code = (params.get("code") ?? "").toUpperCase();
     const clientId = params.get("client") ?? "";
-    const room = CODE_PATTERN.test(code) ? rooms.get(code) : undefined;
     if (!CLIENT_PATTERN.test(clientId)) return conn.send({ t: "error", code: "bad-request" }), conn.close(4400), null;
+
+    let room;
+    if (params.get("create") === "1") {
+      const fresh = rooms.size < LIMITS.maxRooms ? newCode(rooms) : null;
+      if (!fresh) return conn.send({ t: "error", code: "server-full" }), conn.close(1013), null;
+      room = newRoom(fresh, randomBytes(16).toString("hex"), "shared", now());
+      rooms.set(fresh, room);
+    } else {
+      const code = (params.get("code") ?? "").toUpperCase();
+      const token = params.get("token");
+      room = CODE_PATTERN.test(code) ? rooms.get(code) : undefined;
+      // sala sem mesa sumiu (servidor reiniciou): quem tem o token recria com o mesmo código e manda o estado que tinha
+      if (!room && CODE_PATTERN.test(code) && token && TOKEN_PATTERN.test(token) && rooms.size < LIMITS.maxRooms) {
+        room = newRoom(code, token, "shared", now());
+        rooms.set(code, room);
+      }
+    }
     if (!room) return conn.send({ t: "error", code: "room-not-found" }), conn.close(4404), null;
     if (room.clients.size >= LIMITS.maxClientsPerRoom) return conn.send({ t: "error", code: "room-full" }), conn.close(4429), null;
 
@@ -316,13 +473,19 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
     }
     room.clients.set(conn, { clientId, playerId: null });
     room.lastActivity = now();
-    conn.send({ t: "welcome", code: room.code, hostOnline: room.host !== null });
-    if (room.state) conn.sendRaw(room.state);
+    room.emptySince = null;
+    if (room.kind === "shared") {
+      welcomeShared(room, conn, clientId);
+      if (room.snapshot) conn.sendRaw(syncMessage(room));
+    } else {
+      conn.send({ t: "welcome", code: room.code, kind: "host", hostOnline: room.host !== null });
+      if (room.state) conn.sendRaw(room.state);
+    }
     notifyPeers(room);
 
     return {
       message(message) {
-        if (!rooms.has(room.code)) return;
+        if (rooms.get(room.code) !== room) return;
         room.lastActivity = now();
         const info = room.clients.get(conn);
         if (!info) return;
@@ -330,13 +493,19 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
           const playerId = typeof message.playerId === "string" && message.playerId.length <= 40 ? message.playerId : null;
           info.playerId = playerId;
           notifyPeers(room);
+        } else if (room.kind === "shared") {
+          if (message.t === "action") sharedAction(room, conn, info, message);
+          else if (message.t === "snapshot") sharedSnapshot(room, message);
+          else if (message.t === "resync" && room.snapshot) conn.sendRaw(syncMessage(room));
         } else if (message.t === "action") {
           if (!Number.isSafeInteger(message.seq) || !message.action || typeof message.action !== "object") return;
           room.host?.send({ t: "action", clientId: info.clientId, playerId: info.playerId, seq: message.seq, action: message.action });
         }
       },
       close() {
-        if (room.clients.delete(conn)) notifyPeers(room);
+        if (!room.clients.delete(conn)) return;
+        if (room.clients.size === 0) room.emptySince = now();
+        notifyPeers(room);
       },
     };
   }
@@ -353,8 +522,10 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
     const time = now();
     for (const room of rooms.values()) {
       const hostGone = room.host === null && room.hostAwaySince !== null && time - room.hostAwaySince > LIMITS.hostAwayMs;
+      // sala sem mesa: some quando fica sem nenhum celular pelo mesmo tempo
+      const everyoneGone = room.kind === "shared" && room.emptySince !== null && time - room.emptySince > LIMITS.hostAwayMs;
       const idle = time - room.lastActivity > LIMITS.idleRoomMs;
-      if (hostGone || idle) {
+      if (hostGone || everyoneGone || idle) {
         for (const client of room.clients.keys()) client.close(4000);
         room.host?.close(4000);
         rooms.delete(room.code);

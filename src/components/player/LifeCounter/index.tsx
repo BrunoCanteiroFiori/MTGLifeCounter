@@ -19,19 +19,19 @@ const STEPS = { tapStep: LIFE_TAP_STEP, holdStep: LIFE_HOLD_STEP };
 // folga vertical na linha do número: com lineHeight igual à fonte, o numberOfLines=1 (overflow escondido) cortava o pé dos dígitos grandes
 const LIFE_LINE_HEIGHT_RATIO = 1.15;
 
-export function LifeCounter({ life, onIncrement, onDecrement }: LifeCounterProps) {
+export function LifeCounter({ life, onIncrement, onDecrement, lockLabel }: LifeCounterProps) {
   // medido de novo ao girar a tela: com a medida velha (ex: de paisagem) o número ficava grande demais em retrato
   const { ref: boxRef, size: box, onLayout: handleLayout } = useElementSize();
   const indicator = useLifeChangeIndicator();
 
+  // mudança recusada (vida travada pelo outro lado) não soma no indicador
   const decrement = useHoldRepeat((amount) => {
-    onDecrement(amount);
-    indicator.register(-amount);
+    if (onDecrement(amount) !== false) indicator.register(-amount);
   }, STEPS);
   const increment = useHoldRepeat((amount) => {
-    onIncrement(amount);
-    indicator.register(amount);
+    if (onIncrement(amount) !== false) indicator.register(amount);
   }, STEPS);
+  const locked = !!lockLabel;
 
   const pressHandlers = (hold: ReturnType<typeof useHoldRepeat>) => ({
     onPress: hold.onPress,
@@ -66,7 +66,7 @@ export function LifeCounter({ life, onIncrement, onDecrement }: LifeCounterProps
 
   return (
     <View style={styles.row}>
-      <Pressable style={styles.zone} {...pressHandlers(decrement)}>
+      <Pressable style={[styles.zone, locked && styles.zoneLocked]} {...pressHandlers(decrement)}>
         <Text style={styles.zoneText}>−</Text>
       </Pressable>
 
@@ -88,9 +88,16 @@ export function LifeCounter({ life, onIncrement, onDecrement }: LifeCounterProps
         >
           {text}
         </Text>
+        {lockLabel ? (
+          <View style={styles.lockBadge} pointerEvents="none" accessibilityLiveRegion="polite">
+            <Text style={styles.lockBadgeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              🔒 {lockLabel}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
-      <Pressable style={styles.zone} {...pressHandlers(increment)}>
+      <Pressable style={[styles.zone, locked && styles.zoneLocked]} {...pressHandlers(increment)}>
         <Text style={styles.zoneText}>+</Text>
       </Pressable>
     </View>

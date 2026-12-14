@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/common/Button";
+import { HistoryModal } from "@/components/game/HistoryModal";
 import { NewGameModal } from "@/components/game/NewGameModal";
 import { SyncModal } from "@/components/game/SyncModal";
 import { PlayerCard } from "@/components/player/PlayerCard";
@@ -44,6 +45,7 @@ export function GameScreen() {
   // modo sala: cada jogador acompanha e mexe no próprio painel pelo celular
   const sync = useSyncHost(state, dispatch);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const opponentsOf = (player: Player) =>
     getClockwiseOpponents(state.players, player.id).map((opponent) => ({
@@ -86,6 +88,7 @@ export function GameScreen() {
               disabled={isSpinning || gameInProgress}
               onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
             />
+            <Button variant="secondary" label="📜" accessibilityLabel="Histórico da partida" onPress={() => setHistoryOpen(true)} />
             {sync.available ? (
               <Button
                 variant="secondary"
@@ -141,7 +144,13 @@ export function GameScreen() {
               showLandReminder={config.landReminderEnabled}
               landPlayed={landPlayed}
               onMarkLandPlayed={markLandPlayed}
-              onAdjustLife={(delta) => actions.adjustLife(player.id, delta)}
+              onAdjustLife={(delta) => {
+                // um celular está mexendo na vida deste jogador: a mesa espera ele terminar
+                if (!sync.claimLifeEdit(player.id)) return false;
+                actions.adjustLife(player.id, delta);
+                return true;
+              }}
+              lifeLockLabel={sync.isLifeLockedByPhone(player.id) ? "Mudando no celular" : null}
               onSetColor={(color) => actions.setPlayerColor(player.id, color)}
               onSetCommanderArts={(arts) => actions.setCommanderArts(player.id, arts)}
               onAdjustCommanderDamage={(sourceId, delta) =>
@@ -180,6 +189,8 @@ export function GameScreen() {
           }}
         />
       ) : null}
+
+      {historyOpen ? <HistoryModal state={state} onClose={() => setHistoryOpen(false)} /> : null}
 
       {newGameOpen ? (
         <NewGameModal

@@ -8,4 +8,6 @@ export interface ButtonProps {
   variant?: ButtonVariant;
   disabled?: boolean;
   icon?: ReactNode;
+  /** Pra leitor de tela, quando o rótulo é só um ícone (ex.: "📜"). */
+  accessibilityLabel?: string;
 }

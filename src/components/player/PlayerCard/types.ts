@@ -17,7 +17,10 @@ export interface PlayerCardProps {
   showLandReminder?: boolean;
   landPlayed?: boolean;
   onMarkLandPlayed?: () => void;
-  onAdjustLife: (delta: number) => void;
+  /** Devolver `false` = mudança não feita (vida travada pelo outro lado). */
+  onAdjustLife: (delta: number) => boolean | void;
+  /** Vida travada porque outro lado está mexendo: texto do aviso (ex: "Mudando no celular"); null/ausente = livre. */
+  lifeLockLabel?: string | null;
   onSetColor: (color: string) => void;
   onSetCommanderArts: (arts: CommanderArt[]) => void;
   onAdjustCommanderDamage: (sourceId: string, delta: number) => void;

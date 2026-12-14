@@ -1,4 +1,5 @@
 import { GameAction } from "@/context/gameReducer";
+import { MAX_PLAYERS, MIN_PLAYERS } from "@/constants/defaults";
 import { GameState, MANA_COLORS, MAX_COMMANDERS } from "@/types/game";
 
 type Fields = Record<string, unknown>;
@@ -51,4 +52,39 @@ export function isAllowedRemoteAction(action: unknown, seatPlayerId: string | nu
   if (TURN_ACTIONS.has(type)) return state.currentTurnPlayerId === seatPlayerId;
   const validate = OWN_PANEL_ACTIONS[type as GameAction["type"]];
   return !!validate && fields.playerId === seatPlayerId && validate(fields);
+}
+
+/** Maior vida inicial aceita vinda do celular (só pra barrar valor absurdo). */
+const MAX_INITIAL_LIFE = 999;
+
+/**
+ * Ações da sala inteira que, sem mesa, qualquer celular da sala pode fazer (mesmo antes de escolher o lugar):
+ * novo jogo, sorteio do 1º jogador e o lembrete de land.
+ */
+const ROOM_ACTIONS: Partial<Record<GameAction["type"], (fields: Fields, state: GameState) => boolean>> = {
+  START_NEW_GAME: (f) =>
+    Number.isInteger(f.playerCount) &&
+    (f.playerCount as number) >= MIN_PLAYERS &&
+    (f.playerCount as number) <= MAX_PLAYERS &&
+    Number.isInteger(f.initialLife) &&
+    (f.initialLife as number) > 0 &&
+    (f.initialLife as number) <= MAX_INITIAL_LIFE &&
+    Array.isArray(f.initials) &&
+    f.initials.length <= MAX_PLAYERS &&
+    f.initials.every((initials) => typeof initials === "string" && initials.length <= 20),
+  SET_FIRST_PLAYER: (f, state) => f.playerId === null || state.players.some((player) => player.id === f.playerId),
+  SET_LAND_REMINDER: (f) => typeof f.enabled === "boolean",
+};
+
+/**
+ * Sala sem mesa: o que cada celular aplica das ações que vêm na sequência do servidor. As mesmas regras da sala da
+ * mesa pro próprio painel e pro turno, mais as ações da sala inteira (ROOM_ACTIONS). Todo celular roda esta checagem
+ * sobre o mesmo estado e a mesma sequência, então todos recusam as mesmas ações.
+ */
+export function isAllowedSharedAction(action: unknown, seatPlayerId: string | null, state: GameState): action is GameAction {
+  if (!action || typeof action !== "object") return false;
+  const fields = action as Fields;
+  const validate = typeof fields.type === "string" ? ROOM_ACTIONS[fields.type as GameAction["type"]] : undefined;
+  if (validate) return validate(fields, state);
+  return isAllowedRemoteAction(action, seatPlayerId, state);
 }

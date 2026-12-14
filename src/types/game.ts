@@ -1,3 +1,5 @@
+import type { HistoryEntry } from "@/types/history";
+
 export type ManaColor = "W" | "U" | "B" | "R" | "G" | "C";
 
 export const MANA_COLORS: ManaColor[] = ["W", "U", "B", "R", "G", "C"];
@@ -54,4 +56,9 @@ export interface GameState {
   turnNumber: number;
   /** O jogador da vez já marcou a land deste turno (volta a false quando o turno passa). */
   landPlayed: boolean;
+  /**
+   * Histórico de ações da partida (vida, dano de commander, veneno, mana, contadores, land), da mais antiga pra mais nova.
+   * Zera no novo jogo. Opcional só pra aceitar estado de mesa de versão antiga no celular.
+   */
+  history?: HistoryEntry[];
 }

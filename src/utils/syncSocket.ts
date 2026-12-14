@@ -110,3 +110,49 @@ export function openSyncSocket<TIncoming>(options: SyncSocketOptions<TIncoming>)
     },
   };
 }
+
+/** Sala sem mesa recém-criada. */
+export interface CreatedRoom {
+  code: string;
+  token: string;
+}
+
+/**
+ * Cria uma sala sem mesa no servidor e manda o estado inicial do jogo (foto n = 0). Fecha a conexão assim que o
+ * servidor confirma: quem criou entra na sala depois pelo código, como qualquer outro celular.
+ */
+export function createSharedRoom(syncUrl: string, clientId: string, initialState: object, timeoutMs = 10_000): Promise<CreatedRoom> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${syncUrl}?role=player&create=1&client=${clientId}`);
+    let room: CreatedRoom | null = null;
+    let done = false;
+    const finish = (error: Error | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      ws.close(1000);
+      if (error || !room) reject(error ?? new Error("sala não criada"));
+      else resolve(room);
+    };
+    const timer = setTimeout(() => finish(new Error("o servidor de salas não respondeu")), timeoutMs);
+
+    ws.onmessage = (event) => {
+      if (typeof event.data !== "string") return;
+      let message: { t?: string; code?: string; token?: string };
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (message.t === "welcome" && typeof message.code === "string" && typeof message.token === "string") {
+        room = { code: message.code, token: message.token };
+        ws.send(JSON.stringify({ t: "snapshot", n: 0, state: initialState }));
+      } else if (message.t === "sync" && room) {
+        finish(null);
+      } else if (message.t === "error") {
+        finish(new Error(message.code === "server-full" ? "servidor de salas cheio" : "erro ao criar a sala"));
+      }
+    };
+    ws.onclose = () => finish(new Error("sem conexão com o servidor de salas"));
+  });
+}
