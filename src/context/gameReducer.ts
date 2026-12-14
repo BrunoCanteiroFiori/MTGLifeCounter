@@ -12,6 +12,8 @@ import {
 
 type GameActionBody =
   | { type: "START_NEW_GAME"; playerCount: number; initialLife: number; initials: string[] }
+  /** tela de mesa saiu da sala: segue como contador local a partir do último estado da sala (com o histórico) */
+  | { type: "RESTORE_GAME"; state: GameState }
   | { type: "SET_PLAYER_COLOR"; playerId: string; color: string }
   | { type: "SET_COMMANDER_ARTS"; playerId: string; arts: CommanderArt[] }
   | { type: "RESTORE_COMMANDER_ARTS"; artsBySeat: CommanderArt[][] }
@@ -29,8 +31,8 @@ type GameActionBody =
   | { type: "REMOVE_CUSTOM_COUNTER"; playerId: string; counterId: string };
 
 /**
- * Ação do jogo. `fromPhone` é marcado pela mesa nas ações que vieram do celular de um jogador (só aparece no histórico).
- * `at` é o horário da ação: na sala sem mesa o servidor carimba cada ação, e todos os celulares aplicam a mesma ação com
+ * Ação do jogo. `fromPhone` marca as ações que vieram do celular de um jogador (só aparece no histórico).
+ * `at` é o horário da ação: na sala o servidor carimba cada ação, e todos os aparelhos aplicam a mesma ação com
  * o mesmo horário e chegam no mesmo estado (cronômetro, histórico e ids novos). Sem `at` vale o relógio deste aparelho.
  */
 export type GameAction = GameActionBody & { fromPhone?: boolean; at?: number };
@@ -97,6 +99,9 @@ function applyAction(state: GameState, action: GameAction, now: number): GameSta
         history: [],
       };
     }
+
+    case "RESTORE_GAME":
+      return action.state;
 
     case "SET_PLAYER_COLOR":
       return mapPlayer(state, action.playerId, (p) => ({ ...p, color: action.color }));

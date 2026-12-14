@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Button } from "@/components/common/Button";
 import { QrCode } from "@/components/common/QrCode";
 import { colors } from "@/constants/theme";
 import { useResponsive } from "@/hooks/useResponsive";
+import { TableRoomNotice } from "@/hooks/useTableRoom";
 import { SyncStatus } from "@/types/sync";
-import { playerJoinUrl } from "@/utils/syncConfig";
+import { ROOM_CODE_LENGTH, ROOM_CODE_PATTERN, normalizeRoomCode, playerJoinUrl } from "@/utils/syncConfig";
 import { styles } from "./styles";
 import { SyncModalProps } from "./types";
 
@@ -24,13 +25,26 @@ const STATUS_COLOR: Record<SyncStatus, string> = {
   offline: colors.danger,
 };
 
+const NOTICE_TEXT: Record<Exclude<TableRoomNotice, null>, string> = {
+  closed: "A sala foi encerrada. Esta tela ficou com o último estado do jogo.",
+  "room-not-found": "Essa sala não existe (ou já expirou). Confira o código.",
+  replaced: "Esta sala foi aberta como mesa em outra aba ou janela deste aparelho. Esta tela saiu dela e ficou com o último estado.",
+  lost: "O servidor perdeu a sala e esta tela não tinha a partida guardada. Começa um jogo novo aqui.",
+};
+
 const QR_MAX_SIZE = 220;
 
-/** Mesa central: cria a sala, mostra o código/QR pros celulares e quem já está conectado em cada lugar. */
-export function SyncModal({ sync, players, onClose, onJoinAsPlayer, onCreatePhoneRoom, creatingPhoneRoom, phoneRoomError }: SyncModalProps) {
+/**
+ * Sala vista da tela de mesa: cria (ou abre pelo código) a sala, mostra o código/QR pros celulares e quem está em cada
+ * lugar. Na sala o jogo é o do servidor: esta tela pode sair (fica com o último estado) e os celulares seguem.
+ */
+export function SyncModal({ room, players, onClose, onJoinAsPlayer, onCreatePhoneRoom, creatingPhoneRoom, phoneRoomError }: SyncModalProps) {
   const screen = useResponsive();
   const [copied, setCopied] = useState(false);
-  const link = sync.code ? playerJoinUrl(sync.code) : null;
+  const [typedCode, setTypedCode] = useState("");
+  const [confirmClose, setConfirmClose] = useState(false);
+  const busy = creatingPhoneRoom || room.creating;
+  const link = room.code ? playerJoinUrl(room.code) : null;
   const qrSize = Math.min(QR_MAX_SIZE, screen.width - 96, screen.height * 0.4);
   const canCopy = Platform.OS === "web" && typeof navigator !== "undefined" && !!navigator.clipboard;
 
@@ -42,10 +56,13 @@ export function SyncModal({ sync, players, onClose, onJoinAsPlayer, onCreatePhon
     );
   };
 
-  const phonesOn = (playerId: string) => sync.peers.filter((peer) => peer.playerId === playerId).length;
-  const phonesWithoutSeat = sync.peers.filter(
+  const phones = room.peers.filter((peer) => !peer.table);
+  const phonesOn = (playerId: string) => phones.filter((peer) => peer.playerId === playerId).length;
+  const phonesWithoutSeat = phones.filter(
     (peer) => !peer.playerId || !players.some((player) => player.id === peer.playerId)
   ).length;
+  // outras telas de mesa na mesma sala (ex: TV e notebook)
+  const otherTables = room.peers.filter((peer) => peer.table && peer.clientId !== room.clientId).length;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -55,61 +72,93 @@ export function SyncModal({ sync, players, onClose, onJoinAsPlayer, onCreatePhon
             <View>
               <Text style={styles.title}>📱 Contador no celular</Text>
               <Text style={styles.subtitle}>
-                Cada jogador acompanha e mexe no próprio painel pelo celular. O que mudar lá aparece aqui na mesa, e o
-                que mudar aqui aparece lá.
+                Cada jogador acompanha e mexe no próprio painel pelo celular. A partida fica no servidor: o que mudar em
+                qualquer aparelho aparece em todos, e a sala segue mesmo se esta tela sair.
               </Text>
             </View>
 
-            {!sync.active ? (
+            {room.notice ? <Text style={styles.notice}>{NOTICE_TEXT[room.notice]}</Text> : null}
+
+            {!room.active ? (
               <>
                 {/* celular: o padrão é jogar nele, não virar a mesa (aparelho no centro da mesa) */}
                 <View style={styles.choice}>
                   <Text style={styles.choiceTitle}>Jogar com este celular</Text>
                   <Text style={styles.subtitle}>
-                    Cria uma sala sem mesa com este jogo e abre o seu painel aqui. Os outros entram pelo código ou QR, cada um
-                    no próprio celular.
+                    Cria uma sala com este jogo e abre o seu painel aqui. Os outros entram pelo código ou QR, cada um no
+                    próprio celular.
                   </Text>
                   <Button
                     variant={screen.isMobile ? "primary" : "secondary"}
                     label={creatingPhoneRoom ? "Criando a sala..." : "Criar sala e jogar neste celular"}
-                    disabled={creatingPhoneRoom}
+                    disabled={busy}
                     onPress={onCreatePhoneRoom}
                   />
                   {phoneRoomError ? <Text style={styles.subtitle}>{phoneRoomError}</Text> : null}
                 </View>
                 <View style={styles.choice}>
                   <Text style={styles.choiceTitle}>Este aparelho é a mesa</Text>
-                  <Text style={styles.subtitle}>Fica no centro mostrando todos os painéis (tablet, notebook, TV).</Text>
+                  <Text style={styles.subtitle}>
+                    Fica no centro mostrando todos os painéis (tablet, notebook, TV) e pode mexer em qualquer um.
+                  </Text>
                   <Button
                     variant={screen.isMobile ? "secondary" : "primary"}
-                    label="Criar sala com este aparelho de mesa"
-                    disabled={creatingPhoneRoom}
-                    onPress={sync.start}
+                    label={room.creating ? "Criando a sala..." : "Criar sala com esta tela de mesa"}
+                    disabled={busy}
+                    onPress={() => {
+                      room.clearNotice();
+                      room.create();
+                    }}
                   />
+                  {room.createError ? <Text style={styles.subtitle}>{room.createError}</Text> : null}
+                  <Text style={styles.subtitle}>Ou abra aqui uma sala que já existe:</Text>
+                  <View style={styles.openRow}>
+                    <TextInput
+                      style={styles.codeInput}
+                      value={typedCode}
+                      onChangeText={(text) => setTypedCode(normalizeRoomCode(text))}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={ROOM_CODE_LENGTH}
+                      placeholder="ABCD"
+                      placeholderTextColor={colors.textMuted}
+                      accessibilityLabel="Código da sala"
+                    />
+                    <Button
+                      variant="secondary"
+                      label="Abrir como mesa"
+                      disabled={busy || !ROOM_CODE_PATTERN.test(typedCode)}
+                      onPress={() => room.open(typedCode)}
+                    />
+                  </View>
                 </View>
                 <View style={styles.buttons}>
                   <Button variant="secondary" label="Fechar" onPress={onClose} />
                 </View>
                 <Pressable accessibilityRole="link" onPress={onJoinAsPlayer} hitSlop={8}>
                   <Text style={styles.joinLink}>
-                    Já tem uma sala? Entrar com o código
+                    Vai jogar com este aparelho numa sala que já existe? Entrar como jogador
                   </Text>
                 </Pressable>
               </>
             ) : (
               <>
                 <View style={styles.statusRow}>
-                  <View style={[styles.statusDot, { backgroundColor: STATUS_COLOR[sync.status] }]} />
-                  <Text style={styles.statusText}>{STATUS_LABEL[sync.status]}</Text>
+                  <View style={[styles.statusDot, { backgroundColor: STATUS_COLOR[room.status] }]} />
+                  <Text style={styles.statusText}>
+                    {STATUS_LABEL[room.status]}
+                    {room.pendingCount > 0 ? ` · ${room.pendingCount} mudança(s) daqui esperando a conexão` : ""}
+                  </Text>
                 </View>
+                {room.active && !room.state ? <Text style={styles.subtitle}>Buscando a partida no servidor...</Text> : null}
 
-                {sync.code ? (
+                {room.code ? (
                   <View style={styles.roomRow}>
                     {link ? <QrCode value={link} size={qrSize} /> : null}
                     <View style={styles.roomInfo}>
                       <Text style={styles.codeLabel}>Código da sala</Text>
                       <Text style={styles.code} selectable>
-                        {sync.code}
+                        {room.code}
                       </Text>
                       {link ? (
                         <Text style={styles.link} selectable>
@@ -149,23 +198,53 @@ export function SyncModal({ sync, players, onClose, onJoinAsPlayer, onCreatePhon
                   </Text>
                 ) : null}
 
-                {/* a mesa pode sair sem acabar com a sala: os celulares seguem sozinhos, com o mesmo código */}
-                <Text style={styles.subtitle}>
-                  Vai desligar a mesa? "Deixar com os celulares" mantém a sala e o jogo como estão: cada celular segue
-                  sozinho, e qualquer um pode começar jogo novo ou sortear o 1º.
-                </Text>
-                <View style={styles.buttons}>
-                  <Button variant="danger" label="Encerrar sala" onPress={sync.stop} />
-                  <Button
-                    variant="secondary"
-                    label="Deixar com os celulares"
-                    disabled={sync.status !== "online"}
-                    onPress={() => {
-                      if (sync.handOff()) onClose();
-                    }}
-                  />
-                  <Button variant="primary" label="Pronto" onPress={onClose} />
-                </View>
+                {otherTables > 0 ? (
+                  <Text style={styles.subtitle}>
+                    {otherTables === 1 ? "Outra tela de mesa também está na sala." : `Outras ${otherTables} telas de mesa estão na sala.`}
+                  </Text>
+                ) : null}
+
+                {confirmClose ? (
+                  <>
+                    <Text style={styles.notice}>
+                      Encerrar a sala pra todos? Os celulares saem dela e esta tela fica com o último estado do jogo.
+                    </Text>
+                    <View style={styles.buttons}>
+                      <Button variant="secondary" label="Cancelar" onPress={() => setConfirmClose(false)} />
+                      <Button
+                        variant="danger"
+                        label="Sim, encerrar pra todos"
+                        disabled={room.status !== "online"}
+                        onPress={() => {
+                          if (room.closeForAll()) {
+                            setConfirmClose(false);
+                            onClose();
+                          }
+                        }}
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    {/* sair não acaba com a sala: os celulares seguem, e esta tela volta pelo código quando quiser */}
+                    <Text style={styles.subtitle}>
+                      "Sair da sala" tira só esta tela: o jogo continua no servidor e nos celulares, e ela fica com o
+                      último estado. Pra voltar, abra a sala de novo pelo código.
+                    </Text>
+                    <View style={styles.buttons}>
+                      <Button variant="danger" label="Encerrar sala pra todos" onPress={() => setConfirmClose(true)} />
+                      <Button
+                        variant="secondary"
+                        label="Sair da sala"
+                        onPress={() => {
+                          room.leave();
+                          onClose();
+                        }}
+                      />
+                      <Button variant="primary" label="Pronto" onPress={onClose} />
+                    </View>
+                  </>
+                )}
               </>
             )}
           </ScrollView>

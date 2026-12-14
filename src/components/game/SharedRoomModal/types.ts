@@ -4,7 +4,7 @@ import { SyncPeer } from "@/types/sync";
 export interface SharedRoomModalProps {
   code: string;
   players: Player[];
-  /** celulares na sala e o lugar de cada um */
+  /** aparelhos na sala e o lugar de cada um (telas de mesa com `table`) */
   peers: SyncPeer[];
   /** este aparelho (marcado como "você" no lugar dele) */
   clientId: string | null;
@@ -13,5 +13,8 @@ export interface SharedRoomModalProps {
   onNewGame: () => void;
   onSpinFirstPlayer: () => void;
   onLeave: () => void;
+  /** encerrar pra todos só com a conexão de pé */
+  canCloseForAll: boolean;
+  onCloseForAll: () => void;
   onClose: () => void;
 }

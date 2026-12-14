@@ -1,6 +1,7 @@
 import { GameAction } from "@/context/gameReducer";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@/constants/defaults";
 import { GameState, MANA_COLORS, MAX_COMMANDERS } from "@/types/game";
+import { TABLE_SEAT } from "@/utils/sharedRoom";
 
 type Fields = Record<string, unknown>;
 
@@ -18,10 +19,7 @@ const isCommanderArt = (value: unknown) => {
   );
 };
 
-/**
- * Ações que o celular pode mandar sobre o próprio painel, com a checagem dos campos de cada uma.
- * Novo jogo, sorteio do 1º jogador e opções ficam só na mesa.
- */
+/** Ações sobre um painel (o celular só no dele, a tela de mesa em qualquer um), com a checagem dos campos de cada uma. */
 const OWN_PANEL_ACTIONS: Partial<Record<GameAction["type"], (fields: Fields) => boolean>> = {
   ADJUST_LIFE: (f) => isDelta(f.delta),
   SET_PLAYER_COLOR: (f) => isText(f.color, 32),
@@ -35,30 +33,33 @@ const OWN_PANEL_ACTIONS: Partial<Record<GameAction["type"], (fields: Fields) => 
   REMOVE_CUSTOM_COUNTER: (f) => isText(f.counterId, 80),
 };
 
-/** Ações de turno: só valem vindas do celular de quem está com a vez. */
+/** Ações de turno: só valem vindas do celular de quem está com a vez (ou da tela de mesa). */
 const TURN_ACTIONS = new Set<string>(["ADVANCE_TURN", "MARK_LAND_PLAYED"]);
 
 /**
- * A mesa só aplica o que vem do celular se for sobre o painel que ele escolheu (playerId da conexão)
- * e com valores sãos: o celular não mexe na vida de outro jogador nem começa um jogo novo.
+ * Ação sobre um painel ou de turno, de quem está no lugar `seatPlayerId` (id do jogador, ou TABLE_SEAT pra tela de
+ * mesa), com valores sãos: o celular só mexe no próprio painel e só passa o turno na vez dele; a tela de mesa mexe em
+ * qualquer painel e passa o turno de qualquer um.
  */
-export function isAllowedRemoteAction(action: unknown, seatPlayerId: string | null, state: GameState): action is GameAction {
+function isAllowedSeatAction(action: unknown, seatPlayerId: string | null, state: GameState): action is GameAction {
   if (!seatPlayerId || !action || typeof action !== "object") return false;
   const fields = action as Fields;
   const type = fields.type;
   if (typeof type !== "string") return false;
-  if (!state.players.some((player) => player.id === seatPlayerId)) return false;
+  const isTable = seatPlayerId === TABLE_SEAT;
+  if (!isTable && !state.players.some((player) => player.id === seatPlayerId)) return false;
 
-  if (TURN_ACTIONS.has(type)) return state.currentTurnPlayerId === seatPlayerId;
+  if (TURN_ACTIONS.has(type)) return isTable || state.currentTurnPlayerId === seatPlayerId;
   const validate = OWN_PANEL_ACTIONS[type as GameAction["type"]];
-  return !!validate && fields.playerId === seatPlayerId && validate(fields);
+  if (!validate || !validate(fields)) return false;
+  return isTable ? state.players.some((player) => player.id === fields.playerId) : fields.playerId === seatPlayerId;
 }
 
 /** Maior vida inicial aceita vinda do celular (só pra barrar valor absurdo). */
 const MAX_INITIAL_LIFE = 999;
 
 /**
- * Ações da sala inteira que, sem mesa, qualquer celular da sala pode fazer (mesmo antes de escolher o lugar):
+ * Ações da sala inteira que qualquer aparelho da sala pode fazer (celular mesmo antes de escolher o lugar):
  * novo jogo, sorteio do 1º jogador e o lembrete de land.
  */
 const ROOM_ACTIONS: Partial<Record<GameAction["type"], (fields: Fields, state: GameState) => boolean>> = {
@@ -77,8 +78,8 @@ const ROOM_ACTIONS: Partial<Record<GameAction["type"], (fields: Fields, state: G
 };
 
 /**
- * Sala sem mesa: o que cada celular aplica das ações que vêm na sequência do servidor. As mesmas regras da sala da
- * mesa pro próprio painel e pro turno, mais as ações da sala inteira (ROOM_ACTIONS). Todo celular roda esta checagem
+ * O que cada aparelho aplica das ações que vêm na sequência do servidor: as do painel e do turno conforme o lugar de
+ * quem mandou (isAllowedSeatAction), mais as ações da sala inteira (ROOM_ACTIONS). Todo aparelho roda esta checagem
  * sobre o mesmo estado e a mesma sequência, então todos recusam as mesmas ações.
  */
 export function isAllowedSharedAction(action: unknown, seatPlayerId: string | null, state: GameState): action is GameAction {
@@ -86,5 +87,5 @@ export function isAllowedSharedAction(action: unknown, seatPlayerId: string | nu
   const fields = action as Fields;
   const validate = typeof fields.type === "string" ? ROOM_ACTIONS[fields.type as GameAction["type"]] : undefined;
   if (validate) return validate(fields, state);
-  return isAllowedRemoteAction(action, seatPlayerId, state);
+  return isAllowedSeatAction(action, seatPlayerId, state);
 }

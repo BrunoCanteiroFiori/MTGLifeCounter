@@ -68,7 +68,7 @@ export function commanderDamageSources(player: Player, opponent: Player): Comman
 }
 
 /**
- * `seed` (horário da ação que criou o assento) deixa o id igual em todo aparelho que aplicar a mesma ação (sala sem mesa);
+ * `seed` (horário da ação que criou o assento) deixa o id igual em todo aparelho que aplicar a mesma ação (sala);
  * sem ele o id leva um pedaço aleatório.
  */
 export function createPlayer(index: number, initialLife: number, seed?: number): Player {

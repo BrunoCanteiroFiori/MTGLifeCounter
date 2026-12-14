@@ -11,8 +11,8 @@ import { SharedRoomModalProps } from "./types";
 const QR_MAX_SIZE = 200;
 
 /**
- * Menu da sala sem mesa, no celular: código/QR pra chamar os outros, quem está em cada lugar e o que na sala da mesa
- * só a mesa faz (novo jogo, sortear o 1º jogador). Qualquer celular da sala pode usar.
+ * Menu da sala, no celular: código/QR pra chamar os outros, quem está em cada lugar, novo jogo, sortear o 1º jogador
+ * e encerrar a sala pra todos (com confirmação). Qualquer aparelho da sala pode usar.
  */
 export function SharedRoomModal({
   code,
@@ -23,8 +23,11 @@ export function SharedRoomModal({
   onNewGame,
   onSpinFirstPlayer,
   onLeave,
+  canCloseForAll,
+  onCloseForAll,
   onClose,
 }: SharedRoomModalProps) {
+  const [confirmClose, setConfirmClose] = useState(false);
   const screen = useResponsive();
   const [copied, setCopied] = useState(false);
   const link = playerJoinUrl(code);
@@ -39,8 +42,10 @@ export function SharedRoomModal({
     );
   };
 
-  const phonesOn = (playerId: string) => peers.filter((peer) => peer.playerId === playerId);
-  const phonesWithoutSeat = peers.filter((peer) => !peer.playerId || !players.some((player) => player.id === peer.playerId)).length;
+  const phones = peers.filter((peer) => !peer.table);
+  const tables = peers.length - phones.length;
+  const phonesOn = (playerId: string) => phones.filter((peer) => peer.playerId === playerId);
+  const phonesWithoutSeat = phones.filter((peer) => !peer.playerId || !players.some((player) => player.id === peer.playerId)).length;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -48,9 +53,13 @@ export function SharedRoomModal({
         <Pressable style={styles.card} onPress={(event) => event.stopPropagation()}>
           <ScrollView contentContainerStyle={styles.content}>
             <View>
-              <Text style={styles.title}>Sala {code} · sem mesa</Text>
+              <Text style={styles.title}>Sala {code}</Text>
               <Text style={styles.subtitle}>
-                Cada celular cuida do próprio painel e todos veem a mesma partida. Chame os outros com o código ou o QR.
+                Cada celular cuida do próprio painel e todos veem a mesma partida, guardada no servidor. Chame os outros
+                com o código ou o QR.
+              </Text>
+              <Text style={styles.subtitle}>
+                {tables === 0 ? "Sem tela de mesa agora." : tables === 1 ? "🖥️ Tela de mesa conectada." : `🖥️ ${tables} telas de mesa conectadas.`}
               </Text>
             </View>
 
@@ -108,10 +117,21 @@ export function SharedRoomModal({
               />
               <Button variant="secondary" label="Novo jogo" onPress={onNewGame} />
             </View>
-            <View style={styles.buttons}>
-              <Button variant="ghost" label="Sair da sala" onPress={onLeave} />
-              <Button variant="primary" label="Pronto" onPress={onClose} />
-            </View>
+            {confirmClose ? (
+              <>
+                <Text style={styles.subtitle}>Encerrar a sala pra todos? Todos os aparelhos saem dela.</Text>
+                <View style={styles.buttons}>
+                  <Button variant="secondary" label="Cancelar" onPress={() => setConfirmClose(false)} />
+                  <Button variant="danger" label="Sim, encerrar pra todos" disabled={!canCloseForAll} onPress={onCloseForAll} />
+                </View>
+              </>
+            ) : (
+              <View style={styles.buttons}>
+                <Button variant="ghost" label="Encerrar pra todos" onPress={() => setConfirmClose(true)} />
+                <Button variant="ghost" label="Sair da sala" onPress={onLeave} />
+                <Button variant="primary" label="Pronto" onPress={onClose} />
+              </View>
+            )}
           </ScrollView>
         </Pressable>
       </Pressable>

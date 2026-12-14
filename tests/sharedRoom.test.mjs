@@ -1,10 +1,10 @@
-// Testes da sala sem mesa (cada celular aplica a sequência de ações do servidor): node --test tests/
+// Testes da sala (cada aparelho aplica a sequência de ações do servidor): node --test tests/
 // Importa o .ts direto: o Node 22.18+ tira os tipos sozinho. O reducer e a checagem de permissão são de mentira aqui:
 // o que se testa é a ordem, o horário do servidor e o "todo mundo chega no mesmo estado".
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { applySharedOp, nextOpStep, replaySharedOps } from "../src/utils/sharedRoom.ts";
+import { TABLE_SEAT, applySharedOp, nextOpStep, replaySharedOps } from "../src/utils/sharedRoom.ts";
 
 /** Reducer mínimo: soma vida e registra o horário que recebeu (no app real, cronômetro/histórico usam esse horário). */
 function reduce(state, action) {
@@ -56,4 +56,11 @@ test("ordem: próxima aplica, repetida pula, buraco pede tudo de novo", () => {
   assert.equal(nextOpStep(base, op(5, "a", 1)), "skip");
   assert.equal(nextOpStep(base, op(3, "a", 1)), "skip");
   assert.equal(nextOpStep(base, op(8, "a", 1)), "gap");
+});
+
+test("ação da tela de mesa entra sem a marca de celular", () => {
+  const tableCanApply = (action, seat) => seat === TABLE_SEAT || action.playerId === seat;
+  const next = applySharedOp(start.state, op(1, TABLE_SEAT, -2, { action: { type: "ADJUST_LIFE", playerId: "b", delta: -2 } }), reduce, tableCanApply);
+  assert.equal(next.players[1].life, 38);
+  assert.deepEqual(next.log, [{ at: 1001, fromPhone: false }]);
 });

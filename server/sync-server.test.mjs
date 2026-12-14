@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
-import { createSyncServer } from "./sync-server.mjs";
+import { createSyncHub, createSyncServer, LIMITS } from "./sync-server.mjs";
 
 let server;
 let baseUrl;
@@ -44,110 +44,28 @@ function connect(query) {
   };
 }
 
-test("host cria sala, jogador entra, ação vai pro host e o estado volta pro jogador", async () => {
-  const host = connect("role=host");
-  const room = await host.next("room");
-  assert.match(room.code, /^[A-HJ-NP-Z2-9]{4}$/);
-  assert.match(room.token, /^[a-f0-9]{32}$/);
-
-  host.send({ t: "state", state: { players: [{ id: "player-1", life: 40 }] }, acks: {}, sentAt: 1 });
-
-  const phone = connect(`role=player&code=${room.code}&client=phone-abc`);
-  const welcome = await phone.next("welcome");
-  assert.equal(welcome.hostOnline, true);
-  // quem entra depois recebe o último estado na hora
-  const first = await phone.next("state");
-  assert.equal(first.state.players[0].life, 40);
-
-  phone.send({ t: "hello", playerId: "player-1" });
-  let peers = await host.next("peers");
-  while (!peers.peers.some((p) => p.playerId === "player-1")) peers = await host.next("peers");
-  assert.deepEqual(peers.peers, [{ clientId: "phone-abc", playerId: "player-1" }]);
-
-  phone.send({ t: "action", seq: 1, action: { type: "ADJUST_LIFE", playerId: "player-1", delta: -3 } });
-  const action = await host.next("action");
-  assert.deepEqual(action, {
-    t: "action",
-    clientId: "phone-abc",
-    playerId: "player-1",
-    seq: 1,
-    action: { type: "ADJUST_LIFE", playerId: "player-1", delta: -3 },
-  });
-
-  host.send({ t: "state", state: { players: [{ id: "player-1", life: 37 }] }, acks: { "phone-abc": 1 }, sentAt: 2 });
-  const updated = await phone.next("state");
-  assert.equal(updated.state.players[0].life, 37);
-  assert.equal(updated.acks["phone-abc"], 1);
-
-  phone.close();
-  host.close();
-});
-
-test("jogador recebe aviso quando o host cai e volta (mesmo código e token)", async () => {
-  const host = connect("role=host");
-  const room = await host.next("room");
-  const phone = connect(`role=player&code=${room.code}&client=phone-xyz`);
-  await phone.next("welcome");
-
-  host.close();
-  assert.deepEqual(await phone.next("host"), { t: "host", online: false });
-
-  const back = connect(`role=host&code=${room.code}&token=${room.token}`);
-  const again = await back.next("room");
-  assert.equal(again.code, room.code);
-  assert.deepEqual(await phone.next("host"), { t: "host", online: true });
-
-  phone.close();
-  back.close();
-});
-
-test("token errado não assume a sala de outra mesa", async () => {
-  const host = connect("role=host");
-  const room = await host.next("room");
-  const intruder = connect(`role=host&code=${room.code}&token=${"0".repeat(32)}`);
-  const other = await intruder.next("room");
-  assert.notEqual(other.code, room.code);
-  host.close();
-  intruder.close();
-});
-
-test("servidor reiniciado: host recria a sala com o mesmo código", async () => {
-  const code = "ZZ22";
-  const token = "a".repeat(32);
-  const host = connect(`role=host&code=${code}&token=${token}`);
-  const room = await host.next("room");
-  assert.deepEqual(room, { t: "room", code, token });
-  host.close();
-});
+/** Cria uma sala já com a foto inicial e devolve o aparelho que criou. */
+async function createRoom(clientId, { table = false, state = { players: [{ id: "p1", life: 40 }, { id: "p2", life: 40 }] } } = {}) {
+  const creator = connect(`create=1&client=${clientId}${table ? "&table=1" : ""}`);
+  const welcome = await creator.next("welcome");
+  assert.equal(welcome.hasState, false);
+  creator.send({ t: "snapshot", n: 0, state });
+  const sync = await creator.next("sync");
+  assert.equal(sync.n, 0);
+  return { creator, welcome };
+}
 
 test("sala inexistente devolve erro e fecha", async () => {
-  const phone = connect("role=player&code=QQQQ&client=phone-404");
+  const phone = connect("code=QQQQ&client=phone-404");
   const error = await phone.next("error");
   assert.equal(error.code, "room-not-found");
   assert.equal(await phone.closed, 4404);
 });
 
-test("host encerra a sala: jogadores são avisados", async () => {
-  const host = connect("role=host");
-  const room = await host.next("room");
-  const phone = connect(`role=player&code=${room.code}&client=phone-end`);
-  await phone.next("welcome");
-  host.send({ t: "close" });
-  await phone.next("closed");
-  assert.equal(await phone.closed, 4000);
-});
-
-test("mensagem grande (fragmentada pelo tamanho) passa inteira", async () => {
-  const host = connect("role=host");
-  const room = await host.next("room");
-  const phone = connect(`role=player&code=${room.code}&client=phone-big`);
-  await phone.next("welcome");
-  const big = "x".repeat(100_000);
-  host.send({ t: "state", state: { big }, acks: {}, sentAt: 3 });
-  const received = await phone.next("state");
-  assert.equal(received.state.big.length, big.length);
-  phone.close();
-  host.close();
+test("sem id do aparelho a conexão é recusada", async () => {
+  const phone = connect("create=1");
+  assert.equal((await phone.next("error")).code, "bad-request");
+  assert.equal(await phone.closed, 4400);
 });
 
 test("health responde", async () => {
@@ -156,31 +74,15 @@ test("health responde", async () => {
   assert.equal((await response.json()).ok, true);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// Sala sem mesa
-
-/** Cria uma sala sem mesa já com a foto inicial e devolve o celular que criou. */
-async function createSharedRoom(clientId, state = { players: [{ id: "p1", life: 40 }, { id: "p2", life: 40 }] }) {
-  const creator = connect(`role=player&create=1&client=${clientId}`);
-  const welcome = await creator.next("welcome");
-  assert.equal(welcome.kind, "shared");
-  assert.equal(welcome.hasState, false);
-  creator.send({ t: "snapshot", n: 0, state });
-  const sync = await creator.next("sync");
-  assert.equal(sync.n, 0);
-  return { creator, welcome };
-}
-
-test("sala sem mesa: celular cria, outro entra e todos recebem as ações na mesma ordem, numeradas e com horário", async () => {
-  const { creator, welcome } = await createSharedRoom("phone-one");
+test("celular cria, outro entra e todos recebem as ações na mesma ordem, numeradas e com horário", async () => {
+  const { creator, welcome } = await createRoom("phone-one");
   assert.match(welcome.code, /^[A-HJ-NP-Z2-9]{4}$/);
   assert.match(welcome.token, /^[a-f0-9]{32}$/);
 
-  const other = connect(`role=player&code=${welcome.code}&client=phone-two`);
+  const other = connect(`code=${welcome.code}&client=phone-two`);
   const otherWelcome = await other.next("welcome");
-  assert.equal(otherWelcome.kind, "shared");
   assert.equal(otherWelcome.hasState, true);
-  // o token vai pra todo mundo: qualquer celular consegue recriar a sala se o servidor reiniciar
+  // o token vai pra todo mundo: qualquer aparelho consegue recriar a sala se o servidor reiniciar
   assert.equal(otherWelcome.token, welcome.token);
   const sync = await other.next("sync");
   assert.deepEqual(sync.state.players[0], { id: "p1", life: 40 });
@@ -200,7 +102,7 @@ test("sala sem mesa: celular cria, outro entra e todos recebem as ações na mes
     const second = await phone.next("op");
     seen.push([first, second]);
   }
-  // os dois celulares veem exatamente a mesma sequência
+  // os dois aparelhos veem exatamente a mesma sequência
   assert.deepEqual(seen[0], seen[1]);
   const [first, second] = seen[0];
   assert.equal(first.n, 1);
@@ -215,7 +117,7 @@ test("sala sem mesa: celular cria, outro entra e todos recebem as ações na mes
   assert.deepEqual(await creator.next("ack"), { t: "ack", seq: 1 });
 
   // quem entra depois recebe a foto + as ações depois dela
-  const late = connect(`role=player&code=${welcome.code}&client=phone-late`);
+  const late = connect(`code=${welcome.code}&client=phone-late`);
   await late.next("welcome");
   const lateSync = await late.next("sync");
   assert.equal(lateSync.ops.length, 2);
@@ -225,9 +127,51 @@ test("sala sem mesa: celular cria, outro entra e todos recebem as ações na mes
   late.close();
 });
 
-test("sala sem mesa: trava da vida decidida no servidor (o segundo celular é recusado)", async () => {
-  const { creator, welcome } = await createSharedRoom("phone-lock-a");
-  const other = connect(`role=player&code=${welcome.code}&client=phone-lock-b`);
+test("tela de mesa é só mais um aparelho: aparece como mesa e as ações dela vêm do lugar da mesa", async () => {
+  const { creator: table, welcome } = await createRoom("table-one", { table: true });
+  const phone = connect(`code=${welcome.code}&client=phone-t1`);
+  await phone.next("welcome");
+  await phone.next("sync");
+  let peers = await phone.next("peers");
+  while (peers.peers.length < 2) peers = await phone.next("peers");
+  assert.deepEqual(
+    peers.peers.find((peer) => peer.clientId === "table-one"),
+    { clientId: "table-one", playerId: "table", table: true }
+  );
+
+  // a mesa não escolhe lugar
+  table.send({ t: "hello", playerId: "p1" });
+  table.send({ t: "action", seq: 1, action: { type: "ADJUST_POISON", playerId: "p2", delta: 1 } });
+  const op = await phone.next("op");
+  assert.equal(op.playerId, "table");
+  assert.equal(op.clientId, "table-one");
+  table.close();
+  phone.close();
+});
+
+test("a mesa sai e os celulares seguem; ao voltar ela recebe a foto + tudo o que mudou", async () => {
+  const { creator: table, welcome } = await createRoom("table-away", { table: true });
+  const phone = connect(`code=${welcome.code}&client=phone-away`);
+  await phone.next("welcome");
+  await phone.next("sync");
+  table.close();
+
+  phone.send({ t: "action", seq: 1, action: { type: "ADJUST_LIFE", playerId: "p1", delta: -2 } });
+  assert.equal((await phone.next("op")).n, 1);
+
+  const back = connect(`code=${welcome.code}&client=table-away&table=1&token=${welcome.token}`);
+  const again = await back.next("welcome");
+  assert.equal(again.hasState, true);
+  const restored = await back.next("sync");
+  assert.equal(restored.ops.length, 1);
+  assert.deepEqual(restored.ops[0].action, { type: "ADJUST_LIFE", playerId: "p1", delta: -2 });
+  back.close();
+  phone.close();
+});
+
+test("trava da vida decidida no servidor (o segundo aparelho é recusado)", async () => {
+  const { creator, welcome } = await createRoom("phone-lock-a");
+  const other = connect(`code=${welcome.code}&client=phone-lock-b&table=1`);
   await other.next("welcome");
   await other.next("sync");
 
@@ -235,6 +179,7 @@ test("sala sem mesa: trava da vida decidida no servidor (o segundo celular é re
   const op = await other.next("op");
   assert.equal(op.lifeLocks.p1.owner, "phone-lock-a");
 
+  // nem a mesa passa por cima da trava
   other.send({ t: "action", seq: 1, action: { type: "ADJUST_LIFE", playerId: "p1", delta: -5 } });
   const refused = await other.next("ack");
   assert.equal(refused.seq, 1);
@@ -250,12 +195,11 @@ test("sala sem mesa: trava da vida decidida no servidor (o segundo celular é re
   other.close();
 });
 
-test("sala sem mesa: servidor reiniciado, celular com o token recria a sala e manda o estado que tinha", async () => {
+test("servidor reiniciado: aparelho com o token recria a sala e manda o estado que tinha", async () => {
   const code = "YY33";
   const token = "b".repeat(32);
-  const phone = connect(`role=player&code=${code}&client=phone-back&token=${token}`);
+  const phone = connect(`code=${code}&client=phone-back&token=${token}`);
   const welcome = await phone.next("welcome");
-  assert.equal(welcome.kind, "shared");
   assert.equal(welcome.code, code);
   assert.equal(welcome.hasState, false);
   phone.send({ t: "snapshot", n: 17, state: { players: [] } });
@@ -263,13 +207,13 @@ test("sala sem mesa: servidor reiniciado, celular com o token recria a sala e ma
   assert.equal(sync.n, 17);
 
   // sem token não cria nada
-  const stranger = connect("role=player&code=XX44&client=phone-nope");
+  const stranger = connect("code=XX44&client=phone-nope");
   assert.equal((await stranger.next("error")).code, "room-not-found");
   phone.close();
 });
 
-test("sala sem mesa: pede foto do estado de tempos em tempos e passa a mandar só as ações depois dela", async () => {
-  const { creator, welcome } = await createSharedRoom("phone-snap");
+test("pede foto do estado de tempos em tempos e passa a mandar só as ações depois dela", async () => {
+  const { creator, welcome } = await createRoom("phone-snap");
   // em duas levas: o servidor descarta o que passar de 40 mensagens por segundo por conexão
   for (let seq = 1; seq <= 50; seq++) {
     if (seq === 31) await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -278,7 +222,7 @@ test("sala sem mesa: pede foto do estado de tempos em tempos e passa a mandar s�
   await creator.next("need-snapshot", 4000);
   creator.send({ t: "snapshot", n: 50, state: { players: [{ id: "p1", poison: 50 }] } });
 
-  const late = connect(`role=player&code=${welcome.code}&client=phone-snap2`);
+  const late = connect(`code=${welcome.code}&client=phone-snap2`);
   await late.next("welcome");
   const sync = await late.next("sync");
   assert.equal(sync.n, 50);
@@ -288,28 +232,54 @@ test("sala sem mesa: pede foto do estado de tempos em tempos e passa a mandar s�
   late.close();
 });
 
-test("mesa passa a sala pros celulares: vira sala sem mesa com o estado da mesa", async () => {
-  const host = connect("role=host");
-  const room = await host.next("room");
-  const phone = connect(`role=player&code=${room.code}&client=phone-hand`);
-  const first = await phone.next("welcome");
-  assert.equal(first.kind, "host");
+test("foto grande (fragmentada pelo tamanho) passa inteira", async () => {
+  const big = "x".repeat(100_000);
+  const { creator, welcome } = await createRoom("phone-big", { state: { big } });
+  const other = connect(`code=${welcome.code}&client=phone-big2`);
+  await other.next("welcome");
+  const sync = await other.next("sync");
+  assert.equal(sync.state.big.length, big.length);
+  creator.close();
+  other.close();
+});
 
-  host.send({ t: "handoff", state: { players: [{ id: "p1", life: 33 }] }, acks: { "phone-hand": 4 } });
-  assert.equal(await host.closed, 4002);
-  const welcome = await phone.next("welcome");
-  assert.equal(welcome.kind, "shared");
-  assert.equal(welcome.ack, 4);
-  const sync = await phone.next("sync");
-  assert.equal(sync.state.players[0].life, 33);
+test("qualquer aparelho encerra a sala pra todos", async () => {
+  const { creator: table, welcome } = await createRoom("table-end", { table: true });
+  const phone = connect(`code=${welcome.code}&client=phone-end`);
+  await phone.next("welcome");
+  phone.send({ t: "close" });
+  await table.next("closed");
+  assert.equal(await table.closed, 4000);
+  assert.equal(await phone.closed, 4000);
+  const late = connect(`code=${welcome.code}&client=phone-end2`);
+  assert.equal((await late.next("error")).code, "room-not-found");
+});
 
-  phone.send({ t: "action", seq: 5, action: { type: "ADJUST_LIFE", playerId: "p1", delta: -1 } });
-  const op = await phone.next("op");
-  assert.equal(op.n, 1);
+test("sala some depois de 2h vazia ou 2h sem uso", () => {
+  let time = 0;
+  const hub = createSyncHub({ now: () => time });
+  const fakeConn = () => ({ sent: [], closedWith: null, send(m) { this.sent.push(m); }, sendRaw(t) { this.sent.push(t); }, close(code) { this.closedWith = code; } });
 
-  // a mesa não retoma a sala com o token antigo: ganha outra
-  const back = connect(`role=host&code=${room.code}&token=${room.token}`);
-  assert.notEqual((await back.next("room")).code, room.code);
-  back.close();
-  phone.close();
+  const emptyConn = fakeConn();
+  const emptyHandler = hub.attach(emptyConn, new URLSearchParams("create=1&client=phone-empty"));
+  const emptyCode = emptyConn.sent[0].code;
+  emptyHandler.close();
+
+  const busyConn = fakeConn();
+  hub.attach(busyConn, new URLSearchParams("create=1&client=phone-busy"));
+  const busyCode = busyConn.sent[0].code;
+
+  time = LIMITS.emptyRoomMs - 1;
+  hub.sweep();
+  assert.ok(hub.rooms.has(emptyCode));
+  assert.ok(hub.rooms.has(busyCode));
+
+  time = LIMITS.emptyRoomMs + 1;
+  hub.sweep();
+  // vazia há mais de 2h some; a outra tem gente mas ninguém mexe há mais de 2h: some também
+  assert.equal(hub.rooms.has(emptyCode), false);
+  assert.equal(hub.rooms.has(busyCode), false);
+  assert.equal(busyConn.closedWith, 4000);
+  assert.equal(LIMITS.emptyRoomMs, 2 * 60 * 60 * 1000);
+  assert.equal(LIMITS.idleRoomMs, 2 * 60 * 60 * 1000);
 });
