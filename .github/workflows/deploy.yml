@@ -63,7 +63,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Testar o servidor de salas
-        run: node --test server/sync-server.test.mjs
+        run: node --test server/sync-server.test.mjs server/admin.test.mjs
 
       - name: Tags da imagem das salas
         id: meta-sync
@@ -127,22 +127,39 @@ jobs:
           username: ${{ secrets.DEPLOY_USER || secrets.SSH_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.DEPLOY_PORT || secrets.SSH_PORT || 22 }}
-          envs: DEPLOY_DIR,MTG_DOMAIN,MTG_PORT
+          envs: DEPLOY_DIR,MTG_DOMAIN,MTG_PORT,ADMIN_TOKEN
           script: |
             set -e
             cd "$DEPLOY_DIR"
+            umask 077
             # SITE_ADDRESS pode ter vários endereços separados por vírgula: o Caddy do MTG usa o primeiro
             MTG_DOMAIN="${MTG_DOMAIN%%,*}"
-            if [ -z "$MTG_DOMAIN" ]; then echo "SITE_ADDRESS/MTG_DOMAIN não configurado: mantendo o .env atual"; exit 0; fi
-            if [ -f .env ]; then cp -p .env .env.anterior; fi
-            umask 077
-            printf "DOMAIN=%s\nMTG_PORT=%s\n" "$MTG_DOMAIN" "${MTG_PORT:-8090}" > .env.novo
+            if [ -n "$MTG_DOMAIN" ]; then
+              if [ -f .env ]; then cp -p .env .env.anterior; fi
+              printf "DOMAIN=%s\nMTG_PORT=%s\n" "$MTG_DOMAIN" "${MTG_PORT:-8090}" > .env.novo
+              mv .env.novo .env
+              echo ".env gerado (DOMAIN=$MTG_DOMAIN)"
+            else
+              echo "SITE_ADDRESS/MTG_DOMAIN não configurado: mantendo DOMAIN/MTG_PORT do .env atual"
+            fi
+            # senha do painel /adm (secret ADMIN_TOKEN): sempre a do GitHub. Sem o secret, o painel fica desligado.
+            # Vai entre aspas simples no .env (o compose não interpreta $ nem # dentro delas), por isso não pode ter aspas simples.
+            case "$ADMIN_TOKEN" in *"'"*) echo "O secret ADMIN_TOKEN não pode ter aspas simples (')"; exit 1 ;; esac
+            if [ "$(printf '%s' "$ADMIN_TOKEN" | wc -l)" -gt 0 ]; then echo "O secret ADMIN_TOKEN não pode ter quebra de linha"; exit 1; fi
+            touch .env
+            grep -v '^ADMIN_TOKEN=' .env > .env.novo || true
+            if [ -n "$ADMIN_TOKEN" ]; then
+              printf "ADMIN_TOKEN='%s'\n" "$ADMIN_TOKEN" >> .env.novo
+              echo "Senha do painel /adm configurada"
+            else
+              echo "Secret ADMIN_TOKEN não configurado: painel /adm desligado"
+            fi
             mv .env.novo .env
-            echo ".env gerado (DOMAIN=$MTG_DOMAIN)"
         env:
           DEPLOY_DIR: ${{ env.DEPLOY_DIR }}
           MTG_DOMAIN: ${{ vars.MTG_DOMAIN || vars.SITE_ADDRESS }}
           MTG_PORT: ${{ vars.MTG_PORT }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
 
       - name: docker compose pull && up
         if: env.HAS_SERVER == 'true'

@@ -15,10 +15,15 @@
 //   /sync?code=ABCD&client=...&token=...                           se o servidor reiniciou, recria com o mesmo código
 //   table=1: a conexão é uma tela de mesa (aparece assim pros outros e as ações dela valem pra qualquer painel)
 //
+// Painel de administração em /adm (server/admin.mjs): lista as salas em tempo real e exclui salas. Só liga com a senha
+// em ADMIN_TOKEN (secret do GitHub, levado ao servidor pelo deploy).
+//
 // Uso: node server/sync-server.mjs   (porta em PORT, padrão 8787; caminho em SYNC_PATH, padrão /sync)
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
+
+import { createAdmin } from "./admin.mjs";
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 /** Sem letras/números que se confundem (O/0, I/1): o código é digitado ou falado na mesa. */
@@ -47,6 +52,10 @@ export const LIMITS = {
    * maior que HOLD_REPEAT_INTERVAL_MS (src/constants/defaults.ts) pra não soltar no meio do segurar
    */
   lifeLockMs: 2500,
+  /** sala excluída no painel: o código + token dela ficam bloqueados por este tempo (a mesa não recria a sala) */
+  deletedRoomMs: 24 * 60 * 60 * 1000,
+  /** com o painel aberto, pede foto nova a uma sala com ações pendentes no máximo a cada tanto (vida atualizada no painel) */
+  adminSnapshotMs: 2000,
 };
 
 /** Lugar das ações da tela de mesa (ela não ocupa o lugar de nenhum jogador). Igual a TABLE_SEAT em src/utils/sharedRoom.ts. */
@@ -55,7 +64,7 @@ const TABLE_SEAT = "table";
 // ---------------------------------------------------------------------------------------------------------------
 // WebSocket mínimo (RFC 6455): só texto, com fragmentação, ping/pong e close. Suficiente pra JSON pequeno.
 
-class WsConnection {
+export class WsConnection {
   constructor(socket, onMessage, onClose) {
     this.socket = socket;
     this.onMessage = onMessage;
@@ -243,6 +252,8 @@ function newRoom(code, token, time) {
     lastN: 0,
     acks: new Map(),
     lifeLocks: {},
+    createdAt: time,
+    snapshotAskedAt: 0,
     emptySince: time,
     lastActivity: time,
   };
@@ -251,6 +262,13 @@ function newRoom(code, token, time) {
 export function createSyncHub({ now = () => Date.now() } = {}) {
   /** @type {Map<string, ReturnType<typeof newRoom>>} */
   const rooms = new Map();
+  /** Salas excluídas pelo painel: código -> { token, until }. Quem volta com esse token recebe "encerrada" e não recria. */
+  const deleted = new Map();
+  /** Avisados a cada mudança nas salas (o painel de administração). */
+  const listeners = new Set();
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
 
   const peersOf = (room) =>
     [...room.clients.values()].map(({ clientId, playerId, table }) => ({ clientId, playerId, table }));
@@ -332,14 +350,28 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
     if (message.n <= room.snapshot.n || message.n > room.lastN) return;
     room.snapshot = { n: message.n, state: message.state };
     room.ops = room.ops.filter((op) => op.n > message.n);
+    changed();
   }
 
-  /** Encerra a sala pra todos (qualquer aparelho pode, o aparelho pede confirmação antes). */
-  function closeRoom(room) {
-    broadcast(room, JSON.stringify({ t: "closed" }));
+  /**
+   * Encerra a sala pra todos (qualquer aparelho pode, o aparelho pede confirmação antes; ou o painel de administração,
+   * e aí a mensagem leva `by: "admin"` pros aparelhos mostrarem que foi o administrador).
+   */
+  function closeRoom(room, by) {
+    broadcast(room, JSON.stringify(by ? { t: "closed", by } : { t: "closed" }));
     rooms.delete(room.code);
     for (const client of [...room.clients.keys()]) client.close(4000);
     room.clients.clear();
+    changed();
+  }
+
+  /** Exclusão pelo painel: encerra pra todos e bloqueia o código + token, pra mesa não recriar a sala ao reconectar. */
+  function deleteRoom(code) {
+    const room = rooms.get(code);
+    if (!room) return false;
+    deleted.set(code, { token: room.token, until: now() + LIMITS.deletedRoomMs });
+    closeRoom(room, "admin");
+    return true;
   }
 
   /** Liga uma conexão já aceita à sala certa, conforme a query string. */
@@ -358,6 +390,11 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
       const code = (params.get("code") ?? "").toUpperCase();
       const token = params.get("token");
       room = CODE_PATTERN.test(code) ? rooms.get(code) : undefined;
+      // sala excluída no painel: quem tinha o token fica sabendo (e não recria a sala)
+      const removed = deleted.get(code);
+      if (!room && removed && token === removed.token && removed.until > now()) {
+        return conn.send({ t: "closed", by: "admin" }), conn.close(4000), null;
+      }
       // a sala sumiu (servidor reiniciou): quem tem o token recria com o mesmo código e manda o estado que tinha
       if (!room && CODE_PATTERN.test(code) && token && TOKEN_PATTERN.test(token) && rooms.size < LIMITS.maxRooms) {
         room = newRoom(code, token, now());
@@ -380,6 +417,7 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
     welcome(room, conn, clientId);
     if (room.snapshot) conn.sendRaw(syncMessage(room));
     notifyPeers(room);
+    changed();
 
     return {
       message(message) {
@@ -392,6 +430,7 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
           const playerId = typeof message.playerId === "string" && message.playerId.length <= 40 ? message.playerId : null;
           info.playerId = playerId;
           notifyPeers(room);
+          changed();
         } else if (message.t === "action") action(room, conn, info, message);
         else if (message.t === "snapshot") snapshot(room, message);
         else if (message.t === "resync" && room.snapshot) conn.sendRaw(syncMessage(room));
@@ -401,6 +440,7 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
         if (!room.clients.delete(conn)) return;
         if (room.clients.size === 0) room.emptySince = now();
         notifyPeers(room);
+        changed();
       },
     };
   }
@@ -412,17 +452,87 @@ export function createSyncHub({ now = () => Date.now() } = {}) {
       const idle = time - room.lastActivity > LIMITS.idleRoomMs;
       if (empty || idle) closeRoom(room);
     }
+    for (const [code, removed] of deleted) if (removed.until <= time) deleted.delete(code);
   }
 
-  return { attach, sweep, rooms };
+  /**
+   * Com o painel aberto: pede uma foto do estado às salas com ações depois da última foto, pra vida mostrada no painel
+   * estar em dia (o servidor não aplica as ações, quem sabe as regras são os aparelhos). Prefere a tela de mesa.
+   */
+  function refreshSnapshots() {
+    const time = now();
+    for (const room of rooms.values()) {
+      if (!room.snapshot || room.ops.length === 0 || time - room.snapshotAskedAt < LIMITS.adminSnapshotMs) continue;
+      const entries = [...room.clients.entries()];
+      const target = (entries.find(([, info]) => info.table) ?? entries[0])?.[0];
+      if (!target) continue;
+      room.snapshotAskedAt = time;
+      target.send({ t: "need-snapshot" });
+    }
+  }
+
+  /** Resumo das salas pro painel (sem token nem estado inteiro). */
+  function summary() {
+    return [...rooms.values()]
+      .map((room) => {
+        const clients = [...room.clients.values()];
+        const state = room.snapshot?.state;
+        const players = Array.isArray(state?.players) ? state.players : [];
+        return {
+          code: room.code,
+          createdAt: room.createdAt,
+          lastActivity: room.lastActivity,
+          emptySince: room.emptySince,
+          tableOnline: clients.some((info) => info.table),
+          devices: clients.length,
+          actions: room.lastN,
+          pendingActions: room.ops.length,
+          turnNumber: Number.isFinite(state?.turnNumber) ? state.turnNumber : null,
+          currentTurnPlayerId: typeof state?.currentTurnPlayerId === "string" ? state.currentTurnPlayerId : null,
+          players: players.slice(0, 16).map((player) => ({
+            id: String(player?.id ?? ""),
+            name: String(player?.name ?? "").slice(0, 60),
+            life: Number.isFinite(player?.life) ? player.life : null,
+            poison: Number.isFinite(player?.poison) ? player.poison : 0,
+            connected: clients.filter((info) => !info.table && info.playerId === player?.id).length,
+          })),
+          // celulares que ainda não escolheram lugar (ou escolheram um lugar que não está na partida)
+          unseated: clients.filter((info) => !info.table && !players.some((player) => player?.id === info.playerId)).length,
+        };
+      })
+      .sort((a, b) => b.lastActivity - a.lastActivity);
+  }
+
+  return {
+    attach,
+    sweep,
+    rooms,
+    deleteRoom,
+    summary,
+    refreshSnapshots,
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Servidor HTTP: /health e o upgrade pra WebSocket em SYNC_PATH
 
-export function createSyncServer({ path = "/sync" } = {}) {
-  const hub = createSyncHub();
+/** Responde o aperto de mão do WebSocket (o pedido já foi validado). */
+export function acceptWebSocket(request, socket) {
+  const accept = createHash("sha1").update(request.headers["sec-websocket-key"] + WS_GUID).digest("base64");
+  socket.write(
+    "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+  );
+}
+
+export function createSyncServer({ path = "/sync", adminPassword = process.env.ADMIN_TOKEN, now } = {}) {
+  const hub = createSyncHub(now ? { now } : undefined);
   const connections = new Set();
+  const admin = createAdmin({ hub, password: adminPassword, connections, now });
 
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
@@ -430,6 +540,7 @@ export function createSyncServer({ path = "/sync" } = {}) {
       response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       return response.end(JSON.stringify({ ok: true, rooms: hub.rooms.size }));
     }
+    if (admin.handles(url.pathname)) return admin.request(request, response, url);
     response.writeHead(426, { "Content-Type": "text/plain; charset=utf-8" }).end("Use WebSocket");
   });
 
@@ -437,16 +548,13 @@ export function createSyncServer({ path = "/sync" } = {}) {
     const url = new URL(request.url ?? "/", "http://localhost");
     const key = request.headers["sec-websocket-key"];
     const isWebSocket = String(request.headers.upgrade ?? "").toLowerCase() === "websocket";
+    if (isWebSocket && typeof key === "string" && admin.handles(url.pathname)) return admin.upgrade(request, socket, head, url);
     if (url.pathname !== path || !isWebSocket || typeof key !== "string") {
       socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
       return;
     }
 
-    const accept = createHash("sha1").update(key + WS_GUID).digest("base64");
-    socket.write(
-      "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
-    );
+    acceptWebSocket(request, socket);
 
     let handler = null;
     const conn = new WsConnection(
@@ -465,11 +573,15 @@ export function createSyncServer({ path = "/sync" } = {}) {
   const heartbeat = setInterval(() => {
     for (const conn of connections) conn.ping();
     hub.sweep();
+    admin.sweep();
   }, LIMITS.heartbeatMs);
   heartbeat.unref();
-  server.on("close", () => clearInterval(heartbeat));
+  server.on("close", () => {
+    clearInterval(heartbeat);
+    admin.stop();
+  });
 
-  return { server, hub, connections };
+  return { server, hub, connections, admin };
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
@@ -477,7 +589,14 @@ if (isMain) {
   const port = Number(process.env.PORT ?? 8787);
   const path = process.env.SYNC_PATH ?? "/sync";
   const { server, connections } = createSyncServer({ path });
-  server.listen(port, () => console.log(`Sincronização das salas em ws://0.0.0.0:${port}${path}`));
+  server.listen(port, () => {
+    console.log(`Sincronização das salas em ws://0.0.0.0:${port}${path}`);
+    console.log(
+      process.env.ADMIN_TOKEN
+        ? `Painel de administração em /adm${process.env.ADMIN_TOKEN.length < 16 ? " (ATENÇÃO: senha curta, use 16+ caracteres)" : ""}`
+        : "Painel de administração desligado (sem ADMIN_TOKEN)"
+    );
+  });
   const stop = () => {
     for (const conn of connections) conn.close(1001);
     server.close(() => process.exit(0));

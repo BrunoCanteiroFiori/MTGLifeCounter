@@ -27,6 +27,7 @@ const STATUS_COLOR: Record<SyncStatus, string> = {
 
 const NOTICE_TEXT: Record<Exclude<TableRoomNotice, null>, string> = {
   closed: "A sala foi encerrada. Esta tela ficou com o último estado do jogo.",
+  "closed-by-admin": "Sala encerrada pelo administrador. Esta tela ficou com o último estado do jogo.",
   "room-not-found": "Essa sala não existe (ou já expirou). Confira o código.",
   replaced: "Esta sala foi aberta como mesa em outra aba ou janela deste aparelho. Esta tela saiu dela e ficou com o último estado.",
   lost: "O servidor perdeu a sala e esta tela não tinha a partida guardada. Começa um jogo novo aqui.",

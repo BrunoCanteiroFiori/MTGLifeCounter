@@ -12,10 +12,11 @@ import { loadClientId, loadTableRoom, saveRoomToken, saveTableRoom } from "@/uti
 const SAVE_DELAY_MS = 1000;
 
 /** Por que a mesa saiu da sala sozinha (mostrado na janela da sala). */
-export type TableRoomNotice = "closed" | "room-not-found" | "replaced" | "lost" | null;
+export type TableRoomNotice = "closed" | "closed-by-admin" | "room-not-found" | "replaced" | "lost" | null;
 
 const NOTICE_BY_PROBLEM: Partial<Record<Exclude<RoomProblem, null>, TableRoomNotice>> = {
   closed: "closed",
+  "closed-by-admin": "closed-by-admin",
   "room-not-found": "room-not-found",
   replaced: "replaced",
   lost: "lost",

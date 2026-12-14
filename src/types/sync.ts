@@ -46,7 +46,8 @@ export interface SharedSyncMessage {
 /** Mensagens que chegam num aparelho da sala (celular ou tela de mesa). */
 export type RoomIncoming =
   | { t: "welcome"; code: string; token: string; hasState: boolean; ack: number; now: number }
-  | { t: "closed" }
+  /** by "admin": excluída no painel de administração */
+  | { t: "closed"; by?: "admin" }
   | { t: "peers"; peers: SyncPeer[] }
   | SharedSyncMessage
   | SharedOp

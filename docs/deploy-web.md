@@ -175,6 +175,15 @@ O botão 📱 da mesa cria uma sala: cada jogador lê o QR (ou abre `/jogador` e
 - Testar em casa sem servidor: `npm run build:web` e `npm run serve:web` (o servidor local também atende `/sync`), e nos celulares da mesma rede Wi-Fi abra `http://<ip-do-pc>:8080`. No `npm start` (Expo, porta 8081) rode também `npm run sync` em outro terminal.
 - Saúde: `docker compose exec mtg-sync wget -qO- http://127.0.0.1:8787/health` mostra quantas salas estão abertas.
 
+### Painel de administração das salas (/adm)
+
+`https://<seu-endereço>/adm` mostra todas as salas abertas e os jogadores em tempo real, e exclui salas. Fica no próprio `mtg-sync` ([server/admin.mjs](../server/admin.mjs)); o nginx do app repassa `/adm` pra ele (página, API e WebSocket), então o proxy da frente não precisa de nada novo além do WebSocket que as salas já usam.
+
+- **Senha:** secret `ADMIN_TOKEN` (Settings > Environments > production, ou Secrets and variables > Actions). O deploy grava no `.env` do servidor (entre aspas simples) e o compose passa só pro `mtg-sync`. Use 16+ caracteres, sem aspas simples nem quebra de linha. Sem o secret, `/adm` responde 503 (painel desligado).
+- **Trocar a senha:** mude o secret e rode o deploy (Actions > Deploy > Run workflow). Quem estava logado sai.
+- Sessão de 2h; deploy ou restart do `mtg-sync` desloga.
+- Testar em casa: no PowerShell `$env:ADMIN_TOKEN="uma-senha-qualquer"; npm run serve:web` (no bash, `ADMIN_TOKEN=uma-senha-qualquer npm run serve:web`) e abra `http://localhost:8080/adm` (o cookie é `Secure`, que o navegador aceita em `localhost`; por IP da rede local sem HTTPS o login não fica salvo).
+
 ### Secrets do repositório (Settings > Secrets and variables > Actions)
 
 | Secret | Obrigatório | Para quê |
@@ -184,6 +193,7 @@ O botão 📱 da mesa cria uma sala: cada jogador lê o QR (ou abre `/jogador` e
 | `DEPLOY_SSH_KEY` (ou `SSH_PRIVATE_KEY`) | sim | chave privada SSH desse usuário |
 | `DEPLOY_PORT` (ou `SSH_PORT`) | não | porta SSH (padrão 22) |
 | `DEPLOY_PATH` | não | pasta do `docker-compose.yml` no servidor (padrão `~/mtg-life-counter`; também aceito como *variable*) |
+| `ADMIN_TOKEN` | não | senha do painel `/adm` (sem ela o painel fica desligado) |
 
 **Mesmos nomes da Essenza Imóveis.** O job que atualiza o servidor usa o environment `production`, como lá, e aceita os mesmos nomes. Secrets não passam de um repositório pro outro, então cadastre de novo no MTGLifeCounter (Settings > Environments > production, ou em Secrets and variables > Actions), com os mesmos valores:
 

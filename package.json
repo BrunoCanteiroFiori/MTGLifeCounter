@@ -30,7 +30,7 @@
     "build:web": "node scripts/build-web.mjs",
     "serve:web": "node scripts/serve-web.mjs 8080",
     "sync": "node server/sync-server.mjs",
-    "test:sync": "node --test server/sync-server.test.mjs",
+    "test:sync": "node --test server/sync-server.test.mjs server/admin.test.mjs",
     "test:locks": "node --test tests/lifeLocks.test.mjs",
     "test:history": "node --test tests/history.test.mjs",
     "test:shared": "node --test tests/sharedRoom.test.mjs",

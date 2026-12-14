@@ -59,4 +59,6 @@ O alvo é a **web como PWA**: `npm run build:web` gera `dist/` pra subir em qual
 
 Um tipo só de sala no servidor `mtg-sync`, e **o servidor é sempre a fonte da verdade**: com ou sem tela de mesa, com ou sem celulares, a partida fica nele. O servidor põe as ações de todos os aparelhos numa ordem única (com o horário dele) e cada aparelho aplica a mesma sequência com o mesmo `gameReducer`; a trava da vida é decidida no servidor. Cada aparelho é só uma visão da partida: a tela de mesa (mexe em qualquer painel) é mais um aparelho, e se ela sair, travar ou recarregar os celulares seguem. Qualquer aparelho faz novo jogo (com o sorteio do 1º jogador, que tem a mesma animação em todos os aparelhos conectados) e encerra a sala pra todos, e qualquer um busca e imprime tokens na impressora Bluetooth conectada a ele. Sem banco: a sala vive em memória e some com 2h vazia ou 2h sem uso; se o servidor reiniciar, o primeiro aparelho que voltar com o token recria a sala com o estado que tinha.
 
+**Painel de administração** (`/adm`, servido pelo próprio `mtg-sync`): com a senha do secret `ADMIN_TOKEN`, mostra todas as salas abertas e os jogadores em tempo real e exclui salas.
+
 Ver também: [micro.md](micro.md) (estrutura de pastas e componentes) e [regras-negocio.md](regras-negocio.md) (regras e invariantes).

@@ -192,11 +192,18 @@ export function RemotePlayerScreen() {
     );
   }
 
-  if (sync.problem === "closed" || sync.problem === "replaced" || (sync.problem === "room-not-found" && !sync.state)) {
+  if (
+    sync.problem === "closed" ||
+    sync.problem === "closed-by-admin" ||
+    sync.problem === "replaced" ||
+    (sync.problem === "room-not-found" && !sync.state)
+  ) {
     const message =
       sync.problem === "closed"
         ? "A sala foi encerrada."
-        : sync.problem === "replaced"
+        : sync.problem === "closed-by-admin"
+          ? "Sala encerrada pelo administrador."
+          : sync.problem === "replaced"
           ? "Esta sala foi aberta em outra aba deste aparelho."
           : `Sala ${code} não encontrada. Confira o código (continuo tentando).`;
     return (

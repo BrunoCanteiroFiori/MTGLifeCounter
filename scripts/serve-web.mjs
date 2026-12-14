@@ -21,8 +21,12 @@ const types = {
   ".css": "text/css; charset=utf-8",
 };
 
+// salas e painel /adm: o mesmo servidor de sincronização usado em produção (senha do painel em ADMIN_TOKEN)
+const sync = createSyncServer();
+
 const server = createServer((request, response) => {
   const pathname = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
+  if (pathname === "/adm" || pathname.startsWith("/adm/")) return sync.server.emit("request", request, response);
   let file = normalize(join(dist, pathname));
   if (!file.startsWith(dist)) return response.writeHead(403).end();
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(dist, "index.html"); // SPA
@@ -35,8 +39,7 @@ const server = createServer((request, response) => {
   createReadStream(file).pipe(response);
 });
 
-// salas: o upgrade pra WebSocket em /sync vai pro mesmo servidor de sincronização usado em produção
-const sync = createSyncServer();
+// salas e painel: o upgrade pra WebSocket (/sync e /adm/ws) vai pro servidor de sincronização
 server.on("upgrade", (request, socket, head) => sync.server.emit("upgrade", request, socket, head));
 
-server.listen(port, () => console.log(`MTG Life Counter em http://localhost:${port} (salas em ws://localhost:${port}/sync)`));
+server.listen(port, () => console.log(`MTG Life Counter em http://localhost:${port} (salas em ws://localhost:${port}/sync, painel em /adm)`));
