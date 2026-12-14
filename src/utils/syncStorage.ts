@@ -1,15 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { SavedHostRoom } from "@/types/sync";
+import { GameState } from "@/types/game";
 import { ROOM_CODE_PATTERN, randomClientId } from "@/utils/syncConfig";
 
-const HOST_ROOM_KEY = "mtglc:sync-host-room:v1";
+const TABLE_ROOM_KEY = "mtglc:sync-table-room:v1";
 const CLIENT_ID_KEY = "mtglc:sync-client-id:v1";
+const TABLE_CLIENT_ID_KEY = "mtglc:sync-table-client-id:v1";
 const SEAT_KEY_PREFIX = "mtglc:sync-seat:v1:";
 const ROOM_TOKEN_KEY_PREFIX = "mtglc:sync-room-token:v1:";
 
-/** Sala da mesa só volta sozinha se for recente (o servidor apaga sala sem mesa depois de 2h). */
-const HOST_ROOM_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+/** Sala da tela de mesa só volta sozinha se for recente (o servidor apaga sala parada há 2h). */
+const TABLE_ROOM_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
 async function readJson(key: string): Promise<unknown> {
   try {
@@ -29,28 +30,49 @@ async function writeJson(key: string, value: unknown): Promise<void> {
   }
 }
 
-export async function loadHostRoom(): Promise<SavedHostRoom | null> {
-  const value = (await readJson(HOST_ROOM_KEY)) as Partial<SavedHostRoom> | null;
-  if (!value || typeof value.code !== "string" || typeof value.token !== "string" || typeof value.savedAt !== "number") {
-    return null;
-  }
-  if (!ROOM_CODE_PATTERN.test(value.code) || Date.now() - value.savedAt > HOST_ROOM_MAX_AGE_MS) return null;
-  return { code: value.code, token: value.token, savedAt: value.savedAt };
+/**
+ * Sala em que a tela de mesa está, com o último estado confirmado que ela viu (`n` = posição na sequência do servidor).
+ * Ao recarregar a página a mesa volta pra sala já mostrando esse estado; se o servidor tiver perdido a sala, ela recria
+ * com o token da sala (loadRoomToken) e manda esse estado.
+ */
+export interface SavedTableRoom {
+  code: string;
+  n: number;
+  state: GameState | null;
+  savedAt: number;
 }
 
-export function saveHostRoom(room: SavedHostRoom | null): Promise<void> {
-  return writeJson(HOST_ROOM_KEY, room);
+export async function loadTableRoom(): Promise<SavedTableRoom | null> {
+  const value = (await readJson(TABLE_ROOM_KEY)) as Partial<SavedTableRoom> | null;
+  if (!value || typeof value.code !== "string" || typeof value.savedAt !== "number") return null;
+  if (!ROOM_CODE_PATTERN.test(value.code) || Date.now() - value.savedAt > TABLE_ROOM_MAX_AGE_MS) return null;
+  const hasState = typeof value.n === "number" && !!value.state && typeof value.state === "object";
+  return {
+    code: value.code,
+    n: hasState ? (value.n as number) : 0,
+    state: hasState ? (value.state as GameState) : null,
+    savedAt: value.savedAt,
+  };
 }
 
-export async function loadClientId(): Promise<string> {
-  const saved = await readJson(CLIENT_ID_KEY);
+export function saveTableRoom(room: SavedTableRoom | null): Promise<void> {
+  return writeJson(TABLE_ROOM_KEY, room);
+}
+
+/**
+ * Id estável do aparelho nas salas. A tela de mesa tem um id próprio: o mesmo navegador pode estar na sala como mesa
+ * e, em outra aba, como celular de um jogador (o servidor derruba a conexão velha de um id que conecta de novo).
+ */
+export async function loadClientId(role: "player" | "table" = "player"): Promise<string> {
+  const key = role === "table" ? TABLE_CLIENT_ID_KEY : CLIENT_ID_KEY;
+  const saved = await readJson(key);
   if (typeof saved === "string" && /^[A-Za-z0-9_-]{6,40}$/.test(saved)) return saved;
   const fresh = randomClientId();
-  await writeJson(CLIENT_ID_KEY, fresh);
+  await writeJson(key, fresh);
   return fresh;
 }
 
-/** Lugar escolhido no celular, por sala: id do jogador e a posição (o id muda se a mesa recarregar). */
+/** Lugar escolhido no celular, por sala: id do jogador e a posição (o id muda num jogo novo com mais lugares). */
 export interface SavedSeat {
   playerId: string;
   seatIndex: number;
@@ -67,8 +89,8 @@ export function saveSeat(code: string, seat: SavedSeat | null): Promise<void> {
 }
 
 /**
- * Token de uma sala sem mesa, por código: se o servidor reiniciar e perder a sala, o celular que tem o token recria
- * com o mesmo código e manda o estado que tinha (os outros celulares voltam pra ela sozinhos).
+ * Token de uma sala, por código: se o servidor reiniciar e perder a sala, o aparelho que tem o token recria com o
+ * mesmo código e manda o estado que tinha (os outros aparelhos voltam pra ela sozinhos).
  */
 export async function loadRoomToken(code: string): Promise<string | null> {
   const value = await readJson(ROOM_TOKEN_KEY_PREFIX + code);

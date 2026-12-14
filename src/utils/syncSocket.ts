@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 export type SocketStatus = "connecting" | "online" | "offline";
 
 export interface SyncSocketOptions<TIncoming> {
-  /** Endereço a cada tentativa (pode mudar: ex. a mesa passa a mandar código e token depois de criar a sala). */
+  /** Endereço a cada tentativa (pode mudar: ex. o aparelho passa a mandar o token depois de receber). */
   url: () => string;
   onMessage: (message: TIncoming) => void;
   onStatus: (status: SocketStatus) => void;
@@ -20,7 +20,7 @@ const MAX_BACKOFF_MS = 15_000;
 
 /**
  * WebSocket que reconecta sozinho (1s, 2s, 4s... até 15s) e na hora em que o app volta pra frente
- * ou a rede volta: celular bloqueado derruba a conexão e a mesa não pode depender de alguém recarregar.
+ * ou a rede volta: celular bloqueado derruba a conexão e ninguém pode depender de alguém recarregar.
  */
 export function openSyncSocket<TIncoming>(options: SyncSocketOptions<TIncoming>): SyncSocket {
   let socket: WebSocket | null = null;
@@ -111,19 +111,19 @@ export function openSyncSocket<TIncoming>(options: SyncSocketOptions<TIncoming>)
   };
 }
 
-/** Sala sem mesa recém-criada. */
+/** Sala recém-criada. */
 export interface CreatedRoom {
   code: string;
   token: string;
 }
 
 /**
- * Cria uma sala sem mesa no servidor e manda o estado inicial do jogo (foto n = 0). Fecha a conexão assim que o
- * servidor confirma: quem criou entra na sala depois pelo código, como qualquer outro celular.
+ * Cria uma sala no servidor e manda o estado inicial do jogo (foto n = 0). Fecha a conexão assim que o servidor
+ * confirma: quem criou entra na sala depois pelo código, como qualquer outro aparelho.
  */
-export function createSharedRoom(syncUrl: string, clientId: string, initialState: object, timeoutMs = 10_000): Promise<CreatedRoom> {
+export function createRoom(syncUrl: string, clientId: string, initialState: object, timeoutMs = 10_000): Promise<CreatedRoom> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${syncUrl}?role=player&create=1&client=${clientId}`);
+    const ws = new WebSocket(`${syncUrl}?create=1&client=${clientId}`);
     let room: CreatedRoom | null = null;
     let done = false;
     const finish = (error: Error | null) => {

@@ -1,8 +1,5 @@
 import type { LifeLocks } from "@/types/sync";
 
-/** Dono da trava quando quem mexe na vida é a própria mesa (clientId de celular tem no mínimo 6 caracteres). */
-export const HOST_LOCK_OWNER = "host";
-
 /** Quem está com a vida do jogador agora (null = ninguém, ou a trava já venceu). */
 export function lifeLockOwner(locks: LifeLocks, playerId: string, now: number): string | null {
   const lock = locks[playerId];
@@ -13,11 +10,6 @@ export function lifeLockOwner(locks: LifeLocks, playerId: string, now: number): 
 export function canEditLife(locks: LifeLocks, playerId: string, owner: string, now: number): boolean {
   const current = lifeLockOwner(locks, playerId, now);
   return current === null || current === owner;
-}
-
-/** Pega (ou renova) a trava da vida do jogador por `durationMs` a partir de agora. */
-export function takeLifeLock(locks: LifeLocks, playerId: string, owner: string, now: number, durationMs: number): LifeLocks {
-  return { ...locks, [playerId]: { owner, until: now + durationMs } };
 }
 
 /** Tira as travas vencidas (devolve o mesmo objeto se nada venceu). */
@@ -33,7 +25,7 @@ export function nextLifeLockExpiry(locks: LifeLocks): number | null {
   return times.length ? Math.min(...times) : null;
 }
 
-/** Converte os horários das travas do relógio da mesa pro relógio deste aparelho (`offset` = mesa − aparelho). */
+/** Converte os horários das travas do relógio do servidor pro relógio deste aparelho (`offset` = servidor − aparelho). */
 export function lifeLocksToLocalClock(locks: LifeLocks, offset: number): LifeLocks {
   return Object.fromEntries(Object.entries(locks).map(([playerId, lock]) => [playerId, { ...lock, until: lock.until - offset }]));
 }

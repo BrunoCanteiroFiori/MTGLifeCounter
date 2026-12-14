@@ -1,13 +1,13 @@
-import { SyncHost } from "@/hooks/useSyncHost";
+import { TableRoom } from "@/hooks/useTableRoom";
 import { Player } from "@/types/game";
 
 export interface SyncModalProps {
-  sync: SyncHost;
+  room: TableRoom;
   players: Player[];
   onClose: () => void;
-  /** Este aparelho vai ser o celular de um jogador (sala criada em outra mesa). */
+  /** Este aparelho vai ser o celular de um jogador (sala criada em outro aparelho). */
   onJoinAsPlayer: () => void;
-  /** Cria uma sala sem mesa com o jogo atual e abre o painel do jogador neste aparelho. */
+  /** Cria uma sala com o jogo atual e abre o painel do jogador neste aparelho. */
   onCreatePhoneRoom: () => void;
   creatingPhoneRoom: boolean;
   phoneRoomError: string | null;

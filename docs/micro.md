@@ -6,10 +6,10 @@
 app/
   _layout.tsx         # GestureHandlerRootView > SafeAreaProvider > GameProvider > Stack (1 rota)
   index.tsx            # renderiza GameScreen (a mesa)
-  jogador.tsx          # renderiza RemotePlayerScreen (/jogador?sala=CODIGO: celular de um jogador, ou criar sala sem mesa)
+  jogador.tsx          # renderiza RemotePlayerScreen (/jogador?sala=CODIGO: celular de um jogador, ou criar sala)
 
 server/
-  sync-server.mjs      # WebSocket das salas (sem dependências): sala da mesa (repassa ações/estado) e sala sem mesa (ordena as ações, guarda foto + ações, decide a trava da vida)
+  sync-server.mjs      # WebSocket das salas (sem dependências): ordena as ações de todos os aparelhos, guarda foto + ações, decide a trava da vida, encerra/expira salas
   sync-server.test.mjs # testes do servidor (npm run test:sync)
 
 public/              # manifest.webmanifest, ícones e index.html (template do Expo pro web, com as meta tags de PWA)
@@ -26,8 +26,8 @@ src/
     game/               # UI de domínio "partida"
       NewGameModal/     # novo jogo: nº de jogadores, vida inicial e iniciais de cada assento
       HistoryModal/     # histórico da partida com separador por turno e filtro por jogador (mesa e celular)
-      SyncModal/        # mesa: cria a sala, QR/código, celulares por lugar, encerrar ou deixar a sala com os celulares
-      SharedRoomModal/  # celular na sala sem mesa: QR/código, celulares por lugar, novo jogo, sortear 1º, sair
+      SyncModal/        # tela de mesa: cria/abre a sala pelo código, QR/código, celulares por lugar, sair ou encerrar pra todos
+      SharedRoomModal/  # menu da sala no celular: QR/código, aparelhos por lugar, novo jogo, sortear 1º, sair, encerrar pra todos
     player/             # UI de domínio "jogador"
       ColorSwatchPicker/
       CommanderDamageTracker/
@@ -48,7 +48,7 @@ src/
 
   screens/
     GameScreen/         # a mesa; orquestra hooks + Context
-    RemotePlayerScreen/ # celular: entrar/criar sala, escolher lugar, painel em tela cheia, menu da sala sem mesa
+    RemotePlayerScreen/ # celular: entrar/criar sala, escolher lugar, painel em tela cheia, menu da sala
 
   hooks/
     useAppUpdate.ts        # web: registra o service worker e recarrega quando sai versão nova (se não houver partida)
@@ -56,8 +56,8 @@ src/
     useGameConfig.ts       # config global (jogadores, vida inicial, 1º jogador, reset)
     usePlayerActions.ts    # mutações por jogador (vida, cor, dano cmd, veneno, mana, contadores)
     useTurn.ts             # jogador ativo, turno, avançar turno
-    useSyncHost.ts         # mesa dona da sala: publica o estado, aplica ações dos celulares, trava da vida, deixar a sala com os celulares
-    useSyncPlayer.ts       # celular na sala: sala da mesa (estado da mesa + acks) ou sem mesa (aplica a sequência do servidor); fila de ações pendentes
+    useRoomSync.ts         # aparelho na sala (celular ou tela de mesa): aplica a sequência do servidor, fila de ações pendentes, lugar, travas, encerrar
+    useTableRoom.ts        # tela de mesa na sala: criar/abrir pelo código/sair, guarda o último estado pra voltar ao recarregar
     useElapsedSeconds.ts   # cronômetro do turno atual
     useFirstPlayerSpin.ts  # animação de sorteio do 1º jogador
     useElementSize.ts      # tamanho de uma View (onLayout + remedida ao mudar a janela)
@@ -69,7 +69,7 @@ src/
     useBluetoothPrinter.ts # Web Bluetooth: seletor do navegador, conexão e envio em chunks
 
   context/
-    GameContext.tsx     # Provider + useGameContext()
+    GameContext.tsx     # Provider + useGameContext(): estado/dispatch da sala (tela de mesa numa sala) ou locais, e a sala (room)
     gameReducer.ts       # único reducer, todas as actions do domínio de jogo
 
   types/
@@ -103,11 +103,11 @@ src/
     png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas
     history.ts                 # histórico de ações: o que cada ação mudou, junção de toques seguidos e agrupamento por turno (puro, testado em tests/history.test.mjs)
     historyText.ts             # textos do histórico em português (linha, título do turno, tempo dentro do turno)
-    lifeLocks.ts               # trava da vida por jogador no contador no celular (quem mexe, até quando; puro, testado em tests/lifeLocks.test.mjs)
-    remoteActions.ts           # o que um celular pode fazer: isAllowedRemoteAction (sala da mesa) e isAllowedSharedAction (sala sem mesa)
-    sharedRoom.ts              # sala sem mesa: aplica a sequência de ações do servidor com o horário dele (puro, testado em tests/sharedRoom.test.mjs)
-    syncSocket.ts              # WebSocket que reconecta sozinho + createSharedRoom (cria sala sem mesa com o estado inicial)
-    syncStorage.ts             # sala da mesa, id do aparelho, lugar por sala e token das salas sem mesa (AsyncStorage)
+    lifeLocks.ts               # trava da vida por jogador, como o aparelho lê a do servidor (quem mexe, até quando; puro, testado em tests/lifeLocks.test.mjs)
+    remoteActions.ts           # isAllowedSharedAction: o que cada lugar pode fazer (celular: próprio painel; mesa: qualquer painel; todos: novo jogo/sorteio/opções)
+    sharedRoom.ts              # aplica a sequência de ações do servidor com o horário dele; TABLE_SEAT (puro, testado em tests/sharedRoom.test.mjs)
+    syncSocket.ts              # WebSocket que reconecta sozinho + createRoom (cria a sala com o estado inicial)
+    syncStorage.ts             # sala da tela de mesa (+ último estado), id do aparelho (celular e mesa), lugar por sala e token das salas (AsyncStorage)
 ```
 
 ## Padrão por componente

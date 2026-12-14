@@ -14,18 +14,18 @@ import { DEFAULT_CONFIG } from "@/constants/defaults";
 import { GameAction, gameReducer, initialGameState } from "@/context/gameReducer";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
-import { LifeLockHolder, SyncPlayer, SyncPlayerProblem, useSyncPlayer } from "@/hooks/useSyncPlayer";
+import { LifeLockHolder, RoomProblem, RoomSync, useRoomSync } from "@/hooks/useRoomSync";
 import { GameState, Player } from "@/types/game";
-import { RoomKind, SyncStatus } from "@/types/sync";
+import { SyncStatus } from "@/types/sync";
 import { isGameInProgress } from "@/utils/gameProgress";
 import { commanderDamageSources, defaultInitials, getClockwiseOpponents, isEliminated, pickRandomPlayerId } from "@/utils/players";
 import { ROOM_CODE_LENGTH, ROOM_CODE_PATTERN, getSyncUrl, normalizeRoomCode } from "@/utils/syncConfig";
-import { createSharedRoom } from "@/utils/syncSocket";
+import { createRoom as createServerRoom } from "@/utils/syncSocket";
 import { saveRoomToken } from "@/utils/syncStorage";
 import { styles } from "./styles";
 
 const LIFE_LOCK_LABEL: Record<Exclude<LifeLockHolder, null>, string> = {
-  host: "Mudando na mesa",
+  table: "Mudando na mesa",
   "other-phone": "Mudando em outro celular",
 };
 
@@ -36,14 +36,19 @@ const STATUS_COLOR: Record<SyncStatus, string> = {
   offline: colors.danger,
 };
 
-function topBarText(code: string, kind: RoomKind | null, status: SyncStatus, problem: SyncPlayerProblem, pendingCount: number): string {
-  if (problem === "host-away") return `Sala ${code} · mesa desconectada, suas mudanças vão quando ela voltar`;
-  if (status !== "online") return `Sala ${code} · reconectando...`;
+function topBarText(code: string, status: SyncStatus, problem: RoomProblem, pendingCount: number): string {
+  if (problem === "lost") return `Sala ${code} · servidor reiniciou, esperando quem tenha a partida`;
+  if (status !== "online") return `Sala ${code} · reconectando${pendingCount > 0 ? `, ${pendingCount} mudança(s) esperando` : "..."}`;
   if (pendingCount > 0) return `Sala ${code} · enviando...`;
-  return kind === "shared" ? `Sala ${code} · sem mesa` : `Sala ${code}`;
+  return `Sala ${code}`;
 }
 
 /** Iniciais dos lugares pra tela de novo jogo (as padrão J1, J2... ficam só de dica). */
+function lifeLockLabel(sync: RoomSync, playerId: string): string | null {
+  const holder = sync.lifeLockHolder(playerId);
+  return holder ? LIFE_LOCK_LABEL[holder] : null;
+}
+
 function seatsOf(state: GameState) {
   return state.players.map((player, index) => ({
     initials: player.name === defaultInitials(index) ? "" : player.name,
@@ -51,7 +56,7 @@ function seatsOf(state: GameState) {
   }));
 }
 
-/** Estado inicial de uma sala sem mesa: jogo novo com o que foi escolhido na tela de novo jogo. */
+/** Estado inicial de uma sala criada no celular: jogo novo com o que foi escolhido na tela de novo jogo. */
 function newRoomState(playerCount: number, initialLife: number, initials: string[], landReminderEnabled: boolean): GameState {
   const started = gameReducer(initialGameState, { type: "START_NEW_GAME", playerCount, initialLife, initials });
   return gameReducer(started, { type: "SET_LAND_REMINDER", enabled: landReminderEnabled });
@@ -67,11 +72,11 @@ export function RemotePlayerScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
-  // sala sem mesa sendo criada neste celular
+  // sala sendo criada neste celular
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [newRoomLandReminder, setNewRoomLandReminder] = useState(DEFAULT_CONFIG.landReminderEnabled);
-  const sync = useSyncPlayer(code);
+  const sync = useRoomSync(code);
   const player = sync.state?.players.find((p) => p.id === sync.seatPlayerId) ?? null;
   useScreenWakeLock(player !== null);
 
@@ -82,14 +87,14 @@ export function RemotePlayerScreen() {
     router.setParams({ sala: next ?? "" });
   };
 
-  /** Sala sem mesa: este celular cria a sala com o jogo escolhido e entra nela como qualquer outro. */
+  /** Este celular cria a sala com o jogo escolhido e entra nela como qualquer outro. */
   const createRoom = (playerCount: number, initialLife: number, initials: string[]) => {
     const syncUrl = getSyncUrl();
     if (!syncUrl || !sync.clientId) return;
     setNewGameOpen(false);
     setCreating(true);
     setCreateError(null);
-    createSharedRoom(syncUrl, sync.clientId, newRoomState(playerCount, initialLife, initials, newRoomLandReminder))
+    createServerRoom(syncUrl, sync.clientId, newRoomState(playerCount, initialLife, initials, newRoomLandReminder))
       .then(async (room) => {
         await saveRoomToken(room.code, room.token);
         setCreating(false);
@@ -144,10 +149,10 @@ export function RemotePlayerScreen() {
             onSubmitEditing={() => valid && enterRoom(typedCode)}
           />
           <Button variant="primary" label="Entrar" disabled={!valid || creating} onPress={() => enterRoom(typedCode)} />
-          <Text style={styles.message}>Sem mesa? Crie a sala aqui e chame os outros celulares.</Text>
+          <Text style={styles.message}>Ainda não tem sala? Crie aqui e chame os outros celulares (tela de mesa é opcional).</Text>
           <Button
             variant="secondary"
-            label={creating ? "Criando a sala..." : "Criar sala sem mesa"}
+            label={creating ? "Criando a sala..." : "Criar sala"}
             disabled={creating || !sync.clientId}
             onPress={() => setNewGameOpen(true)}
           />
@@ -173,7 +178,7 @@ export function RemotePlayerScreen() {
   if (sync.problem === "closed" || sync.problem === "replaced" || (sync.problem === "room-not-found" && !sync.state)) {
     const message =
       sync.problem === "closed"
-        ? "A mesa encerrou esta sala."
+        ? "A sala foi encerrada."
         : sync.problem === "replaced"
           ? "Esta sala foi aberta em outra aba deste aparelho."
           : `Sala ${code} não encontrada. Confira o código (continuo tentando).`;
@@ -194,7 +199,9 @@ export function RemotePlayerScreen() {
         <View style={styles.centered}>
           <Text style={styles.title}>Sala {code}</Text>
           <Text style={styles.message}>
-            {sync.problem === "host-away" ? "Esperando a mesa se conectar..." : "Conectando..."}
+            {sync.problem === "lost"
+              ? "O servidor reiniciou e perdeu a sala. Esperando um aparelho que tenha a partida voltar..."
+              : "Conectando..."}
           </Text>
           <Button variant="ghost" label="Outro código" onPress={() => enterRoom(null)} />
         </View>
@@ -203,9 +210,8 @@ export function RemotePlayerScreen() {
   }
 
   const state = sync.state;
-  // menu da sala sem mesa (convidar, novo jogo, sortear o 1º); na sala da mesa isso fica só na mesa
-  const roomMenu =
-    sync.kind === "shared" ? (
+  // menu da sala (convidar, novo jogo, sortear o 1º, encerrar)
+  const roomMenu = (
       <SharedRoomOverlays
         code={code}
         state={state}
@@ -220,7 +226,7 @@ export function RemotePlayerScreen() {
         onCloseNewGame={() => setNewGameOpen(false)}
         onLeave={() => enterRoom(null)}
       />
-    ) : null;
+  );
 
   if (!player) {
     return (
@@ -228,7 +234,7 @@ export function RemotePlayerScreen() {
         <View style={styles.centered}>
           <Text style={styles.title}>Qual é o seu lugar?</Text>
           <Text style={styles.message}>
-            {sync.kind === "shared" ? `Sala ${code} · sem mesa. ` : ""}Toque no seu painel. Dá pra trocar depois.
+            Sala {code}. Toque no seu painel. Dá pra trocar depois.
           </Text>
           <View style={styles.seats}>
             {sync.state.players.map((seat) => (
@@ -244,9 +250,7 @@ export function RemotePlayerScreen() {
               </Pressable>
             ))}
           </View>
-          {sync.kind === "shared" ? (
-            <Button variant="secondary" label="Chamar os outros / menu da sala" onPress={() => setRoomMenuOpen(true)} />
-          ) : null}
+          <Button variant="secondary" label="Chamar os outros / menu da sala" onPress={() => setRoomMenuOpen(true)} />
         </View>
         {roomMenu}
       </View>
@@ -258,19 +262,17 @@ export function RemotePlayerScreen() {
       <View style={styles.topBar}>
         <View style={[styles.statusDot, { backgroundColor: STATUS_COLOR[sync.status] }]} />
         <Text style={styles.topBarText} numberOfLines={1}>
-          {topBarText(code, sync.kind, sync.status, sync.problem, sync.pendingCount)}
+          {topBarText(code, sync.status, sync.problem, sync.pendingCount)}
         </Text>
-        {sync.kind === "shared" ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Menu da sala"
-            style={styles.topBarButton}
-            hitSlop={8}
-            onPress={() => setRoomMenuOpen(true)}
-          >
-            <Text style={styles.topBarButtonText}>Sala</Text>
-          </Pressable>
-        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Menu da sala"
+          style={styles.topBarButton}
+          hitSlop={8}
+          onPress={() => setRoomMenuOpen(true)}
+        >
+          <Text style={styles.topBarButtonText}>Sala</Text>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Histórico da partida"
@@ -296,7 +298,7 @@ export function RemotePlayerScreen() {
           state={sync.state}
           player={player}
           dispatch={sync.dispatch}
-          lifeLockLabel={sync.lifeLockedBy ? LIFE_LOCK_LABEL[sync.lifeLockedBy] : null}
+          lifeLockLabel={lifeLockLabel(sync, player.id)}
         />
       </View>
       {/* histórico da mesa inteira (vem junto com o estado); abre filtrado no próprio jogador */}
@@ -309,7 +311,7 @@ export function RemotePlayerScreen() {
 interface SharedRoomOverlaysProps {
   code: string;
   state: GameState;
-  sync: SyncPlayer;
+  sync: RoomSync;
   menuOpen: boolean;
   newGameOpen: boolean;
   onCloseMenu: () => void;
@@ -318,7 +320,7 @@ interface SharedRoomOverlaysProps {
   onLeave: () => void;
 }
 
-/** Sala sem mesa: menu da sala e tela de novo jogo, com as ações indo pra sala como as do painel. */
+/** Menu da sala e tela de novo jogo, com as ações indo pra sala como as do painel. */
 function SharedRoomOverlays({
   code,
   state,
@@ -347,6 +349,10 @@ function SharedRoomOverlays({
             onCloseMenu();
           }}
           onLeave={onLeave}
+          canCloseForAll={sync.status === "online"}
+          onCloseForAll={() => {
+            if (sync.closeRoom()) onCloseMenu();
+          }}
           onClose={onCloseMenu}
         />
       ) : null}
@@ -372,12 +378,12 @@ function SharedRoomOverlays({
 interface RemotePlayerCardProps {
   state: GameState;
   player: Player;
-  /** false = não enviada (ex: vida travada pela mesa) */
+  /** false = não enviada (ex: vida travada por outro aparelho) */
   dispatch: (action: GameAction) => boolean;
   lifeLockLabel: string | null;
 }
 
-/** O mesmo painel da mesa, em tela cheia e de frente, com as ações indo pra mesa. */
+/** O mesmo painel da mesa, em tela cheia e de frente, com as ações indo pra sala. */
 function RemotePlayerCard({ state, player, dispatch, lifeLockLabel }: RemotePlayerCardProps) {
   const turnSeconds = useElapsedSeconds(state.turnStartedAt);
   const playerId = player.id;

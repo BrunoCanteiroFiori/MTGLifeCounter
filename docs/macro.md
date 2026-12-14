@@ -52,14 +52,11 @@ O alvo é a **web como PWA**: `npm run build:web` gera `dist/` pra subir em qual
 - Sem rede persistente exceto chamadas pontuais (Scryfall search, MyMemory translate) e, só com sala aberta, o WebSocket do contador no celular (`/sync`, serviço `mtg-sync`) — falha de rede degrada graciosamente (retorna vazio/texto original, ou a sala reconecta sozinha), não quebra o app.
 - Impressão só por Web Bluetooth (Chrome/Edge, site em HTTPS; Safari/iPhone não tem); impressoras Bluetooth Classic (SPP) não são suportadas. Conexão não é persistida entre sessões (sem AsyncStorage).
 - `GameScreen` aplica safe-area insets pra respeitar notch/cutout.
-- Testes automatizados só do servidor de salas (`npm run test:sync`), da trava de vida mesa x celular (`npm run test:locks`), do histórico de ações (`npm run test:history`) e da sequência da sala sem mesa (`npm run test:shared`).
-- Duas rotas: `index` (a mesa) e `jogador` (o celular de um jogador numa sala, ou quem cria uma sala sem mesa).
+- Testes automatizados só do servidor de salas (`npm run test:sync`), da trava de vida vista no aparelho (`npm run test:locks`), do histórico de ações (`npm run test:history`) e da sequência de ações da sala (`npm run test:shared`).
+- Duas rotas: `index` (a mesa) e `jogador` (o celular de um jogador numa sala, ou quem cria uma sala pelo celular).
 
 ## Contador no celular (salas)
 
-Dois tipos de sala no servidor `mtg-sync`:
-
-- **Sala da mesa:** a mesa central é dona do estado; os celulares mandam ações, a mesa aplica e publica o estado.
-- **Sala sem mesa:** criada por um celular, sem aparelho central. O servidor só põe as ações de todos numa ordem única (com o horário dele) e cada celular aplica a mesma sequência com o mesmo `gameReducer`; a trava da vida é decidida no servidor. Qualquer celular faz novo jogo e sorteio. A mesa também pode sair de uma sala dela e deixar os celulares seguindo sozinhos.
+Um tipo só de sala no servidor `mtg-sync`, e **o servidor é sempre a fonte da verdade**: com ou sem tela de mesa, com ou sem celulares, a partida fica nele. O servidor põe as ações de todos os aparelhos numa ordem única (com o horário dele) e cada aparelho aplica a mesma sequência com o mesmo `gameReducer`; a trava da vida é decidida no servidor. Cada aparelho é só uma visão da partida: a tela de mesa (mexe em qualquer painel) é mais um aparelho, e se ela sair, travar ou recarregar os celulares seguem. Qualquer aparelho faz novo jogo, sorteio e encerra a sala pra todos. Sem banco: a sala vive em memória e some com 2h vazia ou 2h sem uso; se o servidor reiniciar, o primeiro aparelho que voltar com o token recria a sala com o estado que tinha.
 
 Ver também: [micro.md](micro.md) (estrutura de pastas e componentes) e [regras-negocio.md](regras-negocio.md) (regras e invariantes).

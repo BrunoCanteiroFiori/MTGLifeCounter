@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,7 +13,7 @@ import { CardSearchLauncher } from "@/components/search/CardSearchLauncher";
 import { useGameContext } from "@/context/GameContext";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { useFirstPlayerSpin } from "@/hooks/useFirstPlayerSpin";
-import { useSyncHost } from "@/hooks/useSyncHost";
+import { LifeLockHolder } from "@/hooks/useRoomSync";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useGameConfig } from "@/hooks/useGameConfig";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
@@ -21,7 +21,7 @@ import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
 import { isGameInProgress } from "@/utils/gameProgress";
 import { PLAYER_ROUTE, getSyncUrl } from "@/utils/syncConfig";
-import { createSharedRoom } from "@/utils/syncSocket";
+import { createRoom } from "@/utils/syncSocket";
 import { loadClientId, saveRoomToken } from "@/utils/syncStorage";
 import {
   commanderDamageSources,
@@ -32,8 +32,15 @@ import {
 } from "@/utils/players";
 import { styles } from "./styles";
 
+/** Aviso no painel cuja vida outro aparelho está mexendo (a mesa fica bloqueada até ele terminar). */
+const LIFE_LOCK_LABEL: Record<NonNullable<LifeLockHolder> | "none", string | null> = {
+  none: null,
+  "other-phone": "Mudando no celular",
+  table: "Mudando em outra tela",
+};
+
 export function GameScreen() {
-  const { state, dispatch } = useGameContext();
+  const { state, room } = useGameContext();
   const { config, firstPlayerId, startNewGame, setFirstPlayer, setLandReminderEnabled } = useGameConfig();
   const actions = usePlayerActions();
   const { isSpinning, highlightId, spin } = useFirstPlayerSpin(setFirstPlayer);
@@ -44,14 +51,22 @@ export function GameScreen() {
   const [newGameOpen, setNewGameOpen] = useState(true);
   // barra do topo escondível pra dar mais área aos painéis; um botãozinho no canto traz de volta
   const [headerHidden, setHeaderHidden] = useState(false);
-  // modo sala: cada jogador acompanha e mexe no próprio painel pelo celular
-  const sync = useSyncHost(state, dispatch);
+  // recarregou a página com sala aberta: a partida volta do servidor, não precisa da tela de novo jogo
+  useEffect(() => {
+    if (room.resumedAt !== null) setNewGameOpen(false);
+  }, [room.resumedAt]);
   const [syncOpen, setSyncOpen] = useState(false);
+  // a mesa saiu da sala sozinha (encerrada, sumiu...): mostra o porquê; sem partida pra recuperar, é jogo novo
+  useEffect(() => {
+    if (!room.notice) return;
+    setSyncOpen(true);
+    if (room.notice === "lost") setNewGameOpen(true);
+  }, [room.notice]);
   const [creatingPhoneRoom, setCreatingPhoneRoom] = useState(false);
   const [phoneRoomError, setPhoneRoomError] = useState<string | null>(null);
 
   /**
-   * Celular que vai jogar, não ser a mesa: cria uma sala sem mesa com o jogo que está aqui (iniciais, vida, opções)
+   * Celular que vai jogar, não ser a mesa: cria uma sala com o jogo que está aqui (iniciais, vida, opções)
    * e abre o painel de jogador neste aparelho, já na sala, pra escolher o lugar.
    */
   const createPhoneRoom = async () => {
@@ -61,10 +76,10 @@ export function GameScreen() {
     setPhoneRoomError(null);
     try {
       const clientId = await loadClientId();
-      const room = await createSharedRoom(syncUrl, clientId, state);
-      await saveRoomToken(room.code, room.token);
+      const created = await createRoom(syncUrl, clientId, state);
+      await saveRoomToken(created.code, created.token);
       setSyncOpen(false);
-      router.push(`${PLAYER_ROUTE}?sala=${room.code}`);
+      router.push(`${PLAYER_ROUTE}?sala=${created.code}`);
     } catch (error) {
       setPhoneRoomError(`Não deu pra criar a sala: ${(error as Error).message}.`);
     } finally {
@@ -115,10 +130,10 @@ export function GameScreen() {
               onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
             />
             <Button variant="secondary" label="📜" accessibilityLabel="Histórico da partida" onPress={() => setHistoryOpen(true)} />
-            {sync.available ? (
+            {room.available ? (
               <Button
                 variant="secondary"
-                label={sync.active && sync.code ? `📱 ${sync.code}` : "📱"}
+                label={room.active && room.code ? `📱 ${room.code}` : "📱"}
                 onPress={() => setSyncOpen(true)}
               />
             ) : null}
@@ -171,12 +186,12 @@ export function GameScreen() {
               landPlayed={landPlayed}
               onMarkLandPlayed={markLandPlayed}
               onAdjustLife={(delta) => {
-                // um celular está mexendo na vida deste jogador: a mesa espera ele terminar
-                if (!sync.claimLifeEdit(player.id)) return false;
+                // outro aparelho está mexendo na vida deste jogador: a mesa espera ele terminar
+                if (room.lifeLockedBy(player.id)) return false;
                 actions.adjustLife(player.id, delta);
                 return true;
               }}
-              lifeLockLabel={sync.isLifeLockedByPhone(player.id) ? "Mudando no celular" : null}
+              lifeLockLabel={LIFE_LOCK_LABEL[room.lifeLockedBy(player.id) ?? "none"]}
               onSetColor={(color) => actions.setPlayerColor(player.id, color)}
               onSetCommanderArts={(arts) => actions.setCommanderArts(player.id, arts)}
               onAdjustCommanderDamage={(sourceId, delta) =>
@@ -206,9 +221,12 @@ export function GameScreen() {
 
       {syncOpen ? (
         <SyncModal
-          sync={sync}
+          room={room}
           players={state.players}
-          onClose={() => setSyncOpen(false)}
+          onClose={() => {
+            setSyncOpen(false);
+            room.clearNotice();
+          }}
           onCreatePhoneRoom={createPhoneRoom}
           creatingPhoneRoom={creatingPhoneRoom}
           phoneRoomError={phoneRoomError}
