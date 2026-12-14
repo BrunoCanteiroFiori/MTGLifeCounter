@@ -9,16 +9,19 @@ import { NewGameModal } from "@/components/game/NewGameModal";
 import { SharedRoomModal } from "@/components/game/SharedRoomModal";
 import { PlayerCard } from "@/components/player/PlayerCard";
 import { TableOverview } from "@/components/player/TableOverview";
+import { CardSearchLauncher } from "@/components/search/CardSearchLauncher";
 import { colors } from "@/constants/theme";
 import { DEFAULT_CONFIG } from "@/constants/defaults";
 import { GameAction, gameReducer, initialGameState } from "@/context/gameReducer";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
+import { useFirstPlayerSpin } from "@/hooks/useFirstPlayerSpin";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import { LifeLockHolder, RoomProblem, RoomSync, useRoomSync } from "@/hooks/useRoomSync";
 import { GameState, Player } from "@/types/game";
 import { SyncStatus } from "@/types/sync";
 import { isGameInProgress } from "@/utils/gameProgress";
-import { commanderDamageSources, defaultInitials, getClockwiseOpponents, isEliminated, pickRandomPlayerId } from "@/utils/players";
+import { newSpinId } from "@/utils/firstPlayerSpin";
+import { commanderDamageSources, defaultInitials, getClockwiseOpponents, isEliminated } from "@/utils/players";
 import { ROOM_CODE_LENGTH, ROOM_CODE_PATTERN, getSyncUrl, normalizeRoomCode } from "@/utils/syncConfig";
 import { createRoom as createServerRoom } from "@/utils/syncSocket";
 import { saveRoomToken } from "@/utils/syncStorage";
@@ -57,8 +60,20 @@ function seatsOf(state: GameState) {
 }
 
 /** Estado inicial de uma sala criada no celular: jogo novo com o que foi escolhido na tela de novo jogo. */
-function newRoomState(playerCount: number, initialLife: number, initials: string[], landReminderEnabled: boolean): GameState {
-  const started = gameReducer(initialGameState, { type: "START_NEW_GAME", playerCount, initialLife, initials });
+function newRoomState(
+  playerCount: number,
+  initialLife: number,
+  initials: string[],
+  landReminderEnabled: boolean,
+  spinFirstPlayer: boolean
+): GameState {
+  const started = gameReducer(initialGameState, {
+    type: "START_NEW_GAME",
+    playerCount,
+    initialLife,
+    initials,
+    ...(spinFirstPlayer ? { firstPlayerSpinId: newSpinId() } : {}),
+  });
   return gameReducer(started, { type: "SET_LAND_REMINDER", enabled: landReminderEnabled });
 }
 
@@ -79,6 +94,8 @@ export function RemotePlayerScreen() {
   const sync = useRoomSync(code);
   const player = sync.state?.players.find((p) => p.id === sync.seatPlayerId) ?? null;
   useScreenWakeLock(player !== null);
+  // sorteio do 1º jogador feito aqui, na mesa ou em outro celular: a mesma animação em todo aparelho da sala
+  const spin = useFirstPlayerSpin(sync.state);
 
   const enterRoom = (next: string | null) => {
     setRoomMenuOpen(false);
@@ -88,13 +105,13 @@ export function RemotePlayerScreen() {
   };
 
   /** Este celular cria a sala com o jogo escolhido e entra nela como qualquer outro. */
-  const createRoom = (playerCount: number, initialLife: number, initials: string[]) => {
+  const createRoom = (playerCount: number, initialLife: number, initials: string[], spinFirstPlayer: boolean) => {
     const syncUrl = getSyncUrl();
     if (!syncUrl || !sync.clientId) return;
     setNewGameOpen(false);
     setCreating(true);
     setCreateError(null);
-    createServerRoom(syncUrl, sync.clientId, newRoomState(playerCount, initialLife, initials, newRoomLandReminder))
+    createServerRoom(syncUrl, sync.clientId, newRoomState(playerCount, initialLife, initials, newRoomLandReminder, spinFirstPlayer))
       .then(async (room) => {
         await saveRoomToken(room.code, room.token);
         setCreating(false);
@@ -210,7 +227,7 @@ export function RemotePlayerScreen() {
   }
 
   const state = sync.state;
-  // menu da sala (convidar, novo jogo, sortear o 1º, encerrar)
+  // menu da sala (convidar, novo jogo com o sorteio do 1º, encerrar)
   const roomMenu = (
       <SharedRoomOverlays
         code={code}
@@ -273,6 +290,14 @@ export function RemotePlayerScreen() {
         >
           <Text style={styles.topBarButtonText}>Sala</Text>
         </Pressable>
+        {/* busca de token e impressão: qualquer aparelho da sala, não só a mesa */}
+        <CardSearchLauncher
+          renderTrigger={(open) => (
+            <Pressable accessibilityRole="button" accessibilityLabel="Buscar token" style={styles.topBarButton} hitSlop={8} onPress={open}>
+              <Text style={styles.topBarButtonText}>🔍</Text>
+            </Pressable>
+          )}
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Histórico da partida"
@@ -291,14 +316,22 @@ export function RemotePlayerScreen() {
           <Text style={styles.topBarButtonText}>Trocar lugar</Text>
         </Pressable>
       </View>
+      {spin.isSpinning ? <SpinBanner state={sync.state} highlightId={spin.highlightId} /> : null}
       {/* resto da mesa, só leitura: o celular só altera o próprio painel */}
-      <TableOverview state={sync.state} ownPlayerId={player.id} />
+      <TableOverview
+        state={sync.state}
+        ownPlayerId={player.id}
+        isSpinning={spin.isSpinning}
+        spinHighlightId={spin.highlightId}
+      />
       <View style={styles.cardArea}>
         <RemotePlayerCard
           state={sync.state}
           player={player}
           dispatch={sync.dispatch}
           lifeLockLabel={lifeLockLabel(sync, player.id)}
+          isSpinning={spin.isSpinning}
+          isSpinHighlight={spin.isSpinning && spin.highlightId === player.id}
         />
       </View>
       {/* histórico da mesa inteira (vem junto com o estado); abre filtrado no próprio jogador */}
@@ -341,13 +374,7 @@ function SharedRoomOverlays({
           players={state.players}
           peers={sync.peers}
           clientId={sync.clientId}
-          gameInProgress={gameInProgress}
           onNewGame={onOpenNewGame}
-          onSpinFirstPlayer={() => {
-            const playerId = pickRandomPlayerId(state.players.filter((p) => !isEliminated(p)));
-            if (playerId) sync.dispatch({ type: "SET_FIRST_PLAYER", playerId });
-            onCloseMenu();
-          }}
           onLeave={onLeave}
           canCloseForAll={sync.status === "online"}
           onCloseForAll={() => {
@@ -365,8 +392,14 @@ function SharedRoomOverlays({
           landReminderEnabled={state.config.landReminderEnabled}
           onChangeLandReminder={(enabled) => sync.dispatch({ type: "SET_LAND_REMINDER", enabled })}
           onCancel={onCloseNewGame}
-          onConfirm={(playerCount, initialLife, initials) => {
-            sync.dispatch({ type: "START_NEW_GAME", playerCount, initialLife, initials });
+          onConfirm={(playerCount, initialLife, initials, spinFirstPlayer) => {
+            sync.dispatch({
+              type: "START_NEW_GAME",
+              playerCount,
+              initialLife,
+              initials,
+              ...(spinFirstPlayer ? { firstPlayerSpinId: newSpinId() } : {}),
+            });
             onCloseNewGame();
           }}
         />
@@ -381,10 +414,26 @@ interface RemotePlayerCardProps {
   /** false = não enviada (ex: vida travada por outro aparelho) */
   dispatch: (action: GameAction) => boolean;
   lifeLockLabel: string | null;
+  /** sorteio do 1º jogador rodando: coroa e vez só aparecem quando ele para */
+  isSpinning: boolean;
+  isSpinHighlight: boolean;
+}
+
+/** Faixa do sorteio do 1º jogador: quem está destacado agora (e no fim, quem começa). */
+function SpinBanner({ state, highlightId }: { state: GameState; highlightId: string | null }) {
+  const highlighted = state.players.find((p) => p.id === highlightId) ?? null;
+  const settled = highlightId !== null && highlightId === state.firstPlayerId;
+  return (
+    <View style={[styles.spinBanner, highlighted ? { borderColor: highlighted.color } : null]} accessibilityLiveRegion="polite">
+      <Text style={styles.spinBannerText} numberOfLines={1}>
+        {settled && highlighted ? `👑 ${highlighted.name} começa!` : `🎲 Sorteando o 1º jogador... ${highlighted?.name ?? ""}`}
+      </Text>
+    </View>
+  );
 }
 
 /** O mesmo painel da mesa, em tela cheia e de frente, com as ações indo pra sala. */
-function RemotePlayerCard({ state, player, dispatch, lifeLockLabel }: RemotePlayerCardProps) {
+function RemotePlayerCard({ state, player, dispatch, lifeLockLabel, isSpinning, isSpinHighlight }: RemotePlayerCardProps) {
   const turnSeconds = useElapsedSeconds(state.turnStartedAt);
   const playerId = player.id;
   const opponents = getClockwiseOpponents(state.players, playerId).map((opponent) => ({
@@ -399,8 +448,9 @@ function RemotePlayerCard({ state, player, dispatch, lifeLockLabel }: RemotePlay
       player={player}
       opponents={opponents}
       rotation={0}
-      isFirstPlayer={playerId === state.firstPlayerId}
-      isActiveTurn={playerId === state.currentTurnPlayerId}
+      isFirstPlayer={!isSpinning && playerId === state.firstPlayerId}
+      isSpinHighlight={isSpinHighlight}
+      isActiveTurn={!isSpinning && playerId === state.currentTurnPlayerId}
       isEliminated={isEliminated(player)}
       turnNumber={state.turnNumber}
       turnSeconds={turnSeconds}

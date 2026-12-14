@@ -1,4 +1,5 @@
 import { useGameContext } from "@/context/GameContext";
+import { newSpinId } from "@/utils/firstPlayerSpin";
 
 /** Ações de configuração global do jogo (novo jogo, primeiro jogador e opções). */
 export function useGameConfig() {
@@ -7,9 +8,15 @@ export function useGameConfig() {
   return {
     config: state.config,
     firstPlayerId: state.firstPlayerId,
-    startNewGame: (playerCount: number, initialLife: number, initials: string[]) =>
-      dispatch({ type: "START_NEW_GAME", playerCount, initialLife, initials }),
-    setFirstPlayer: (playerId: string | null) => dispatch({ type: "SET_FIRST_PLAYER", playerId }),
+    /** `spinFirstPlayer`: já sorteia o 1º jogador (com a animação em todo aparelho da sala) */
+    startNewGame: (playerCount: number, initialLife: number, initials: string[], spinFirstPlayer: boolean) =>
+      dispatch({
+        type: "START_NEW_GAME",
+        playerCount,
+        initialLife,
+        initials,
+        ...(spinFirstPlayer ? { firstPlayerSpinId: newSpinId() } : {}),
+      }),
     setLandReminderEnabled: (enabled: boolean) => dispatch({ type: "SET_LAND_REMINDER", enabled }),
   };
 }

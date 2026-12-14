@@ -22,6 +22,15 @@ export const LETHAL_POISON = 10;
 
 export const EMPTY_MANA_POOL: ManaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
 
+/**
+ * Sorteio do 1º jogador: intervalos (ms) entre um destaque e o próximo, desacelerando até parar no sorteado,
+ * e quanto o destaque final fica na tela antes de sumir. O turno (e o cronômetro) do sorteado começa no fim.
+ */
+export const FIRST_PLAYER_SPIN_STEP_DELAYS = [80, 90, 100, 110, 120, 140, 160, 190, 220, 260, 310, 370, 440, 520];
+export const FIRST_PLAYER_SPIN_SETTLE_MS = 350;
+export const FIRST_PLAYER_SPIN_TOTAL_MS =
+  FIRST_PLAYER_SPIN_STEP_DELAYS.reduce((total, delay) => total + delay, 0) + FIRST_PLAYER_SPIN_SETTLE_MS;
+
 export const LIFE_TAP_STEP = 1;
 export const LIFE_HOLD_STEP = 10;
 export const HOLD_START_DELAY_MS = 350;

@@ -4,20 +4,26 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { Button } from "@/components/common/Button";
 import { LETHAL_COMMANDER_DAMAGE, LETHAL_POISON } from "@/constants/defaults";
 import { GameState, MANA_COLORS, Player } from "@/types/game";
-import { commanderDamageSources, getClockwiseOpponents, isEliminated } from "@/utils/players";
+import { commanderDamageSources, commanderDamageSummary, getClockwiseOpponents, isEliminated } from "@/utils/players";
 import { styles } from "./styles";
 import { TableOverviewProps } from "./types";
 
-/** Maior dano de comandante que `player` recebeu de um commander só (o que importa pro limite de 21). */
-function maxCommanderDamage(player: Player): number {
-  return Math.max(0, ...Object.values(player.commanderDamage));
+/** Dano de comandante que `player` recebeu, separado por oponente (e por commander, com partner). */
+function commanderDamageOf(state: GameState, player: Player) {
+  return commanderDamageSummary(
+    getClockwiseOpponents(state.players, player.id).map((opponent) => ({
+      name: opponent.name,
+      color: opponent.color,
+      commanders: commanderDamageSources(player, opponent),
+    }))
+  );
 }
 
 /**
  * Faixa com os outros jogadores da mesa no celular, só pra olhar: vida, veneno, dano de comandante e
  * quem está com a vez. Tocar abre os detalhes, sem nenhum botão de alterar (o celular só mexe no próprio painel).
  */
-export function TableOverview({ state, ownPlayerId }: TableOverviewProps) {
+export function TableOverview({ state, ownPlayerId, isSpinning = false, spinHighlightId = null }: TableOverviewProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const others = getClockwiseOpponents(state.players, ownPlayerId);
   const open = state.players.find((player) => player.id === openId) ?? null;
@@ -29,7 +35,8 @@ export function TableOverview({ state, ownPlayerId }: TableOverviewProps) {
       <ScrollView horizontal style={styles.strip} contentContainerStyle={styles.stripContent} showsHorizontalScrollIndicator={false}>
         {others.map((player) => {
           const poison = player.poison;
-          const commander = maxCommanderDamage(player);
+          const commander = commanderDamageOf(state, player);
+          const highlighted = isSpinning && player.id === spinHighlightId;
           return (
             <Pressable
               key={player.id}
@@ -39,21 +46,29 @@ export function TableOverview({ state, ownPlayerId }: TableOverviewProps) {
               style={({ pressed }) => [
                 styles.tile,
                 { backgroundColor: player.color },
-                player.id === state.currentTurnPlayerId && styles.tileActiveTurn,
+                !isSpinning && player.id === state.currentTurnPlayerId && styles.tileActiveTurn,
                 isEliminated(player) && styles.tileEliminated,
+                highlighted && styles.tileSpinHighlight,
                 pressed && styles.tilePressed,
               ]}
             >
               <View style={styles.tileScrim} pointerEvents="none" />
               <Text style={styles.tileName} numberOfLines={1}>
-                {player.id === state.firstPlayerId ? "👑 " : ""}
+                {highlighted ? "🎲 " : !isSpinning && player.id === state.firstPlayerId ? "👑 " : ""}
                 {player.name}
               </Text>
               <Text style={styles.tileLife}>{player.life}</Text>
-              {poison > 0 || commander > 0 ? (
+              {poison > 0 || commander.length > 0 ? (
                 <View style={styles.tileBadges}>
                   {poison > 0 ? <Text style={styles.tileBadge}>☠{poison}</Text> : null}
-                  {commander > 0 ? <Text style={styles.tileBadge}>⚔{commander}</Text> : null}
+                  {commander.map((source) => (
+                    <Text
+                      key={source.sourceId}
+                      style={[styles.tileBadge, source.damage >= LETHAL_COMMANDER_DAMAGE && styles.tileBadgeLethal]}
+                    >
+                      ⚔{source.name} {source.damage}
+                    </Text>
+                  ))}
                 </View>
               ) : null}
             </Pressable>

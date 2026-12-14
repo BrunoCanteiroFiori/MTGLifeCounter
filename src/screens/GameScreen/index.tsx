@@ -16,6 +16,7 @@ import { useFirstPlayerSpin } from "@/hooks/useFirstPlayerSpin";
 import { LifeLockHolder } from "@/hooks/useRoomSync";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useGameConfig } from "@/hooks/useGameConfig";
+import { useResponsive } from "@/hooks/useResponsive";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
@@ -41,9 +42,11 @@ const LIFE_LOCK_LABEL: Record<NonNullable<LifeLockHolder> | "none", string | nul
 
 export function GameScreen() {
   const { state, room } = useGameContext();
-  const { config, firstPlayerId, startNewGame, setFirstPlayer, setLandReminderEnabled } = useGameConfig();
+  const { isMobile } = useResponsive();
+  const { config, firstPlayerId, startNewGame, setLandReminderEnabled } = useGameConfig();
   const actions = usePlayerActions();
-  const { isSpinning, highlightId, spin } = useFirstPlayerSpin(setFirstPlayer);
+  // sorteio do 1º jogador (feito na tela de novo jogo): a animação roda aqui e em todo celular da sala
+  const { isSpinning, highlightId } = useFirstPlayerSpin(state);
   const { currentTurnPlayerId, turnStartedAt, turnNumber, landPlayed, advanceTurn, markLandPlayed } = useTurn();
   const elapsedSeconds = useElapsedSeconds(turnStartedAt);
   const insets = useSafeAreaInsets();
@@ -115,29 +118,30 @@ export function GameScreen() {
       ]}
     >
       {headerHidden ? null : (
+        // uma linha só, também no celular em pé (botões estreitos lá); o sorteio do 1º fica na tela de novo jogo
         <View style={styles.header}>
-          <Text style={styles.title}>
+          <Text style={styles.title} numberOfLines={1}>
             MTG <Text style={styles.titleAccent}>Life</Text>
           </Text>
 
-          <View style={styles.headerButtons}>
-            {updateReady ? <Button variant="secondary" label="⟳ Atualizar" onPress={applyUpdate} /> : null}
+          <View style={[styles.headerButtons, isMobile && styles.headerButtonsCompact]}>
+            {updateReady ? <Button compact={isMobile} variant="secondary" label={isMobile ? "⟳" : "⟳ Atualizar"} accessibilityLabel="Atualizar o app" onPress={applyUpdate} /> : null}
             <Button
+              compact={isMobile}
               variant="secondary"
-              label={isSpinning ? "Sorteando..." : "🎲 Sortear 1º"}
-              // sortear só antes de começar: com partida rolando (vida mexida, turno já sorteado...) fica travado
-              disabled={isSpinning || gameInProgress}
-              onPress={() => spin(state.players.filter((p) => !isEliminated(p)))}
+              label="📜"
+              accessibilityLabel="Histórico da partida"
+              onPress={() => setHistoryOpen(true)}
             />
-            <Button variant="secondary" label="📜" accessibilityLabel="Histórico da partida" onPress={() => setHistoryOpen(true)} />
             {room.available ? (
               <Button
+                compact={isMobile}
                 variant="secondary"
                 label={room.active && room.code ? `📱 ${room.code}` : "📱"}
                 onPress={() => setSyncOpen(true)}
               />
             ) : null}
-            <Button variant="primary" label="Novo jogo" onPress={() => setNewGameOpen(true)} />
+            <Button compact={isMobile} variant="primary" label="Novo jogo" onPress={() => setNewGameOpen(true)} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Esconder a barra do topo"
@@ -175,9 +179,10 @@ export function GameScreen() {
               player={player}
               opponents={opponentsOf(player)}
               rotation={rotation}
-              isFirstPlayer={player.id === firstPlayerId}
+              // durante o sorteio o resultado (coroa e vez) só aparece quando a animação para
+              isFirstPlayer={!isSpinning && player.id === firstPlayerId}
               isSpinHighlight={isSpinning && player.id === highlightId}
-              isActiveTurn={player.id === currentTurnPlayerId}
+              isActiveTurn={!isSpinning && player.id === currentTurnPlayerId}
               isEliminated={isEliminated(player)}
               turnNumber={turnNumber}
               turnSeconds={elapsedSeconds}
@@ -248,8 +253,8 @@ export function GameScreen() {
           landReminderEnabled={config.landReminderEnabled}
           onChangeLandReminder={setLandReminderEnabled}
           onCancel={() => setNewGameOpen(false)}
-          onConfirm={(playerCount, initialLife, initials) => {
-            startNewGame(playerCount, initialLife, initials);
+          onConfirm={(playerCount, initialLife, initials, spinFirstPlayer) => {
+            startNewGame(playerCount, initialLife, initials, spinFirstPlayer);
             setNewGameOpen(false);
           }}
         />

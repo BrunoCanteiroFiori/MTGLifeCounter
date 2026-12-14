@@ -139,8 +139,10 @@ export const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xs,
   },
   statusBadge: {
     color: colors.text,
@@ -151,6 +153,13 @@ export const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.full,
     overflow: "hidden",
+  },
+  // um por oponente, com a borda na cor dele
+  commanderBadge: {
+    borderWidth: 2,
+  },
+  commanderBadgeLethal: {
+    color: colors.danger,
   },
   spinBlur: {
     ...StyleSheet.absoluteFill,

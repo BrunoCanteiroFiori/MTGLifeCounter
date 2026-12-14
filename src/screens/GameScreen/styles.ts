@@ -10,7 +10,7 @@ export const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    flexWrap: "wrap",
+    flexWrap: "nowrap",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: spacing.md,
@@ -19,6 +19,7 @@ export const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
+    flexShrink: 1,
     color: colors.text,
     fontWeight: "900",
     fontSize: fontSize.lg,
@@ -35,6 +36,12 @@ export const styles = StyleSheet.create({
     flexShrink: 1,
     justifyContent: "flex-end",
     gap: spacing.sm,
+  },
+  // celular em pé: botões mais juntos, sem quebrar linha (se faltar espaço, quem encolhe é o título)
+  headerButtonsCompact: {
+    flexWrap: "nowrap",
+    flexShrink: 0,
+    gap: spacing.xs,
   },
   headerToggle: {
     width: 40,

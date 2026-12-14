@@ -1,5 +1,12 @@
-import { DEFAULT_CONFIG, EMPTY_MANA_POOL, HISTORY_MAX_ENTRIES, HISTORY_MERGE_WINDOW_MS } from "@/constants/defaults";
+import {
+  DEFAULT_CONFIG,
+  EMPTY_MANA_POOL,
+  FIRST_PLAYER_SPIN_TOTAL_MS,
+  HISTORY_MAX_ENTRIES,
+  HISTORY_MERGE_WINDOW_MS,
+} from "@/constants/defaults";
 import { CommanderArt, GameState, MAX_COMMANDERS, ManaColor } from "@/types/game";
+import { spinWinnerIndex } from "@/utils/firstPlayerSpin";
 import { recordHistory } from "@/utils/history";
 import {
   createPlayer,
@@ -11,7 +18,8 @@ import {
 } from "@/utils/players";
 
 type GameActionBody =
-  | { type: "START_NEW_GAME"; playerCount: number; initialLife: number; initials: string[] }
+  /** com `firstPlayerSpinId`, já sorteia o 1º jogador entre todos os assentos (com a animação em todo aparelho) */
+  | { type: "START_NEW_GAME"; playerCount: number; initialLife: number; initials: string[]; firstPlayerSpinId?: string }
   /** tela de mesa saiu da sala: segue como contador local a partir do último estado da sala (com o histórico) */
   | { type: "RESTORE_GAME"; state: GameState }
   | { type: "SET_PLAYER_COLOR"; playerId: string; color: string }
@@ -41,6 +49,7 @@ export const initialGameState: GameState = {
   config: DEFAULT_CONFIG,
   players: createPlayers(DEFAULT_CONFIG.playerCount, DEFAULT_CONFIG.initialLife),
   firstPlayerId: null,
+  firstPlayerSpin: null,
   currentTurnPlayerId: null,
   turnStartedAt: null,
   turnNumber: 0,
@@ -65,6 +74,25 @@ function resizePlayers(players: GameState["players"], count: number, initialLife
   return [...players, ...extra];
 }
 
+/**
+ * Novo jogo já com o 1º jogador sorteado entre todos os assentos: quem ganha sai do id do sorteio (igual em todo
+ * aparelho) e o turno dele (com o cronômetro) só começa quando a animação do sorteio termina.
+ */
+function startWithFirstPlayerSpin(state: GameState, spinId: string, now: number): GameState {
+  const candidateIds = state.players.map((player) => player.id);
+  const winnerId = candidateIds[spinWinnerIndex(spinId, candidateIds.length)];
+  if (!winnerId) return state;
+  return {
+    ...state,
+    firstPlayerId: winnerId,
+    firstPlayerSpin: { id: spinId, candidateIds },
+    currentTurnPlayerId: winnerId,
+    turnStartedAt: now + FIRST_PLAYER_SPIN_TOTAL_MS,
+    turnNumber: 1,
+    landPlayed: false,
+  };
+}
+
 /** Aplica a ação e registra no histórico o que ela mudou (ver recordHistory). */
 export function gameReducer(state: GameState, action: GameAction): GameState {
   const now = action.at ?? Date.now();
@@ -87,17 +115,19 @@ function applyAction(state: GameState, action: GameAction, now: number): GameSta
         commanderDamage: {},
         customCounters: [],
       }));
-      return {
+      const fresh: GameState = {
         // opções (ex: lembrete de land) não são da partida: continuam valendo no jogo novo
         config: { ...state.config, playerCount: action.playerCount, initialLife: action.initialLife },
         players,
         firstPlayerId: null,
+        firstPlayerSpin: null,
         currentTurnPlayerId: null,
         turnStartedAt: null,
         turnNumber: 0,
         landPlayed: false,
         history: [],
       };
+      return action.firstPlayerSpinId ? startWithFirstPlayerSpin(fresh, action.firstPlayerSpinId, now) : fresh;
     }
 
     case "RESTORE_GAME":
@@ -122,17 +152,18 @@ function applyAction(state: GameState, action: GameAction, now: number): GameSta
     }
 
     case "SET_FIRST_PLAYER":
-      // sortear o 1º jogador já inicia o turno (e o timer) nele, sentido horário a partir daqui
+      // definir o 1º jogador já inicia o turno (e o timer) nele, sentido horário a partir daqui
       return action.playerId
         ? {
             ...state,
             firstPlayerId: action.playerId,
+            firstPlayerSpin: null,
             currentTurnPlayerId: action.playerId,
             turnStartedAt: now,
             turnNumber: 1,
             landPlayed: false,
           }
-        : { ...state, firstPlayerId: null };
+        : { ...state, firstPlayerId: null, firstPlayerSpin: null };
 
     case "ADVANCE_TURN": {
       if (state.players.length === 0 || !state.currentTurnPlayerId) return state;

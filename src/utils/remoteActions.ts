@@ -72,7 +72,8 @@ const ROOM_ACTIONS: Partial<Record<GameAction["type"], (fields: Fields, state: G
     (f.initialLife as number) <= MAX_INITIAL_LIFE &&
     Array.isArray(f.initials) &&
     f.initials.length <= MAX_PLAYERS &&
-    f.initials.every((initials) => typeof initials === "string" && initials.length <= 20),
+    f.initials.every((initials) => typeof initials === "string" && initials.length <= 20) &&
+    (f.firstPlayerSpinId === undefined || isText(f.firstPlayerSpinId, 40)),
   SET_FIRST_PLAYER: (f, state) => f.playerId === null || state.players.some((player) => player.id === f.playerId),
   SET_LAND_REMINDER: (f) => typeof f.enabled === "boolean",
 };

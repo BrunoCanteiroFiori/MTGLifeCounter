@@ -5,6 +5,7 @@ import { CommanderDamageTracker } from "@/components/player/CommanderDamageTrack
 import { CounterChip } from "@/components/player/CounterChip";
 import { LETHAL_POISON } from "@/constants/defaults";
 import { colors } from "@/constants/theme";
+import { NO_BROWSER_GESTURES } from "@/utils/webGestures";
 import { styles } from "./styles";
 import { PlayerExtrasModal, PlayerExtrasProps } from "./types";
 
@@ -25,6 +26,8 @@ export function PlayerExtras({
   onAdjustCounter,
   onOpenModal,
   onBack,
+  scrollRef,
+  onScroll,
 }: PlayerExtrasProps) {
   return (
     <View style={styles.container}>
@@ -35,10 +38,14 @@ export function PlayerExtras({
         </Pressable>
       </View>
 
+      {/* rolagem com barra visível; o arrastar pra cima/baixo é tratado pelo painel (usePanelSwipe), que rola por scrollRef */}
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        ref={scrollRef}
+        style={[styles.scroll, NO_BROWSER_GESTURES]}
+        contentContainerStyle={[styles.scrollContent, NO_BROWSER_GESTURES]}
+        showsVerticalScrollIndicator
+        onScroll={onScroll}
+        scrollEventThrottle={16}
       >
         <Text style={styles.sectionLabel}>
           Dano de comandante <Text style={styles.sectionHint}>· toque = +1</Text>

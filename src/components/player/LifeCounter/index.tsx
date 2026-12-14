@@ -12,6 +12,7 @@ import { useElementSize } from "@/hooks/useElementSize";
 import { useHoldRepeat } from "@/hooks/useHoldRepeat";
 import { useLifeChangeIndicator } from "@/hooks/useLifeChangeIndicator";
 import { calculateLifeFontSize, placeLifeChangeIndicator } from "@/utils/lifeFont";
+import { NO_BROWSER_GESTURES } from "@/utils/webGestures";
 import { styles } from "./styles";
 import { LifeCounterProps } from "./types";
 
@@ -35,6 +36,7 @@ export function LifeCounter({ life, onIncrement, onDecrement, lockLabel }: LifeC
 
   const pressHandlers = (hold: ReturnType<typeof useHoldRepeat>) => ({
     onPress: hold.onPress,
+    onLongPress: hold.onLongPress,
     onPressIn: () => {
       hold.onPressIn();
       indicator.onPressIn();
@@ -66,7 +68,7 @@ export function LifeCounter({ life, onIncrement, onDecrement, lockLabel }: LifeC
 
   return (
     <View style={styles.row}>
-      <Pressable style={[styles.zone, locked && styles.zoneLocked]} {...pressHandlers(decrement)}>
+      <Pressable style={[styles.zone, locked && styles.zoneLocked, NO_BROWSER_GESTURES]} {...pressHandlers(decrement)}>
         <Text style={styles.zoneText}>−</Text>
       </Pressable>
 
@@ -97,7 +99,7 @@ export function LifeCounter({ life, onIncrement, onDecrement, lockLabel }: LifeC
         ) : null}
       </View>
 
-      <Pressable style={[styles.zone, locked && styles.zoneLocked]} {...pressHandlers(increment)}>
+      <Pressable style={[styles.zone, locked && styles.zoneLocked, NO_BROWSER_GESTURES]} {...pressHandlers(increment)}>
         <Text style={styles.zoneText}>+</Text>
       </Pressable>
     </View>

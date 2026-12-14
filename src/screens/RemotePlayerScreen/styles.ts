@@ -106,4 +106,20 @@ export const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.xs,
   },
+  spinBanner: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: "center",
+  },
+  spinBannerText: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "800",
+  },
 });

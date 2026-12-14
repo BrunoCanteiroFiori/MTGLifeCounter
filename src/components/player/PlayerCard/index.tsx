@@ -16,6 +16,9 @@ import { TurnButton } from "@/components/player/TurnButton";
 import { useElementSize } from "@/hooks/useElementSize";
 import { usePanelSwipe } from "@/hooks/usePanelSwipe";
 import { useResponsive } from "@/hooks/useResponsive";
+import { LETHAL_COMMANDER_DAMAGE } from "@/constants/defaults";
+import { commanderDamageSummary } from "@/utils/players";
+import { NO_BROWSER_GESTURES } from "@/utils/webGestures";
 import { modalCardSize, styles } from "./styles";
 import { PlayerCardProps } from "./types";
 
@@ -64,15 +67,14 @@ export function PlayerCard({
   const commanderArts = player.commanderArts ?? [];
   const hasArt = commanderArts.length > 0;
 
-  const maxCommanderDamage = Math.max(
-    0,
-    ...opponents.flatMap((opponent) => opponent.commanders.map((commander) => commander.damage))
-  );
+  // dano de comandante separado por oponente (cada commander tem o próprio limite de 21)
+  const commanderDamage = commanderDamageSummary(opponents);
 
   const cardSize = useElementSize();
-  const { setWidth } = swipe;
+  const { setSize } = swipe;
   const cardWidth = cardSize.size?.width ?? 0;
-  useEffect(() => setWidth(cardWidth), [cardWidth, setWidth]);
+  const cardHeight = cardSize.size?.height ?? 0;
+  useEffect(() => setSize({ width: cardWidth, height: cardHeight }), [cardWidth, cardHeight, setSize]);
   // card estreito (ex: retrato com 4+ jogadores): esconde o atalho "⚔ ›" pra sobrar espaço às iniciais; o swipe continua
   const isCompact = cardWidth > 0 && cardWidth < COMPACT_CARD_WIDTH;
 
@@ -88,7 +90,12 @@ export function PlayerCard({
     >
       <CommanderArtBackground arts={commanderArts} />
 
-      <View ref={cardSize.ref} style={[styles.scrim, hasArt && styles.scrimWithArt]} onLayout={cardSize.onLayout} {...swipe.panHandlers}>
+      <View
+        ref={cardSize.ref}
+        style={[styles.scrim, hasArt && styles.scrimWithArt, NO_BROWSER_GESTURES]}
+        onLayout={cardSize.onLayout}
+        {...swipe.panHandlers}
+      >
         <Animated.View
           style={[styles.pager, { width: swipe.width * 2, transform: [{ translateX: swipe.translateX }] }]}
         >
@@ -102,6 +109,8 @@ export function PlayerCard({
               onAdjustCounter={onAdjustCounter}
               onOpenModal={setOpenModal}
               onBack={swipe.showLife}
+              scrollRef={swipe.scrollRef}
+              onScroll={swipe.onScroll}
             />
           </View>
 
@@ -156,10 +165,22 @@ export function PlayerCard({
               />
             </View>
 
-            {player.poison > 0 || maxCommanderDamage > 0 ? (
+            {player.poison > 0 || commanderDamage.length > 0 ? (
               <View style={styles.statusRow} pointerEvents="none">
                 {player.poison > 0 ? <Text style={styles.statusBadge}>☠️ {player.poison}</Text> : null}
-                {maxCommanderDamage > 0 ? <Text style={styles.statusBadge}>⚔ {maxCommanderDamage}</Text> : null}
+                {commanderDamage.map((source) => (
+                  <Text
+                    key={source.sourceId}
+                    style={[
+                      styles.statusBadge,
+                      styles.commanderBadge,
+                      { borderColor: source.color },
+                      source.damage >= LETHAL_COMMANDER_DAMAGE && styles.commanderBadgeLethal,
+                    ]}
+                  >
+                    ⚔ {source.name} {source.damage}
+                  </Text>
+                ))}
               </View>
             ) : null}
           </View>
