@@ -20,7 +20,9 @@ import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { useTurn } from "@/hooks/useTurn";
 import { Player } from "@/types/game";
 import { isGameInProgress } from "@/utils/gameProgress";
-import { PLAYER_ROUTE } from "@/utils/syncConfig";
+import { PLAYER_ROUTE, getSyncUrl } from "@/utils/syncConfig";
+import { createSharedRoom } from "@/utils/syncSocket";
+import { loadClientId, saveRoomToken } from "@/utils/syncStorage";
 import {
   commanderDamageSources,
   defaultInitials,
@@ -45,6 +47,30 @@ export function GameScreen() {
   // modo sala: cada jogador acompanha e mexe no próprio painel pelo celular
   const sync = useSyncHost(state, dispatch);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [creatingPhoneRoom, setCreatingPhoneRoom] = useState(false);
+  const [phoneRoomError, setPhoneRoomError] = useState<string | null>(null);
+
+  /**
+   * Celular que vai jogar, não ser a mesa: cria uma sala sem mesa com o jogo que está aqui (iniciais, vida, opções)
+   * e abre o painel de jogador neste aparelho, já na sala, pra escolher o lugar.
+   */
+  const createPhoneRoom = async () => {
+    const syncUrl = getSyncUrl();
+    if (!syncUrl) return;
+    setCreatingPhoneRoom(true);
+    setPhoneRoomError(null);
+    try {
+      const clientId = await loadClientId();
+      const room = await createSharedRoom(syncUrl, clientId, state);
+      await saveRoomToken(room.code, room.token);
+      setSyncOpen(false);
+      router.push(`${PLAYER_ROUTE}?sala=${room.code}`);
+    } catch (error) {
+      setPhoneRoomError(`Não deu pra criar a sala: ${(error as Error).message}.`);
+    } finally {
+      setCreatingPhoneRoom(false);
+    }
+  };
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const opponentsOf = (player: Player) =>
@@ -183,6 +209,9 @@ export function GameScreen() {
           sync={sync}
           players={state.players}
           onClose={() => setSyncOpen(false)}
+          onCreatePhoneRoom={createPhoneRoom}
+          creatingPhoneRoom={creatingPhoneRoom}
+          phoneRoomError={phoneRoomError}
           onJoinAsPlayer={() => {
             setSyncOpen(false);
             router.push(PLAYER_ROUTE);

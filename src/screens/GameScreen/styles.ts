@@ -27,8 +27,13 @@ export const styles = StyleSheet.create({
   titleAccent: {
     color: colors.accent,
   },
+  // celular em pé: os botões quebram linha em vez de passar da tela (no Samsung Internet a página inteira
+  // encolhia pra caber a barra, e os painéis ficavam cortados e menores que a tela)
   headerButtons: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    flexShrink: 1,
+    justifyContent: "flex-end",
     gap: spacing.sm,
   },
   headerToggle: {

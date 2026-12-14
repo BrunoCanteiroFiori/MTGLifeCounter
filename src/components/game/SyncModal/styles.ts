@@ -112,6 +112,19 @@ export const styles = StyleSheet.create({
   seatPhoneOff: {
     opacity: 0.25,
   },
+  choice: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+  },
+  choiceTitle: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "800",
+  },
   buttons: {
     flexDirection: "row",
     flexWrap: "wrap",
