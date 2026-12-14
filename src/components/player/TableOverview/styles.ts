@@ -53,9 +53,18 @@ export const styles = StyleSheet.create({
     fontWeight: "900",
     lineHeight: fontSize.xl + 2,
   },
+  tileSpinHighlight: {
+    borderColor: colors.text,
+    transform: [{ scale: 1.06 }],
+  },
   tileBadges: {
     flexDirection: "row",
-    gap: spacing.xs,
+    flexWrap: "wrap",
+    justifyContent: "center",
+    columnGap: spacing.xs,
+  },
+  tileBadgeLethal: {
+    color: colors.danger,
   },
   tileBadge: {
     color: colors.text,

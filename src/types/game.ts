@@ -47,10 +47,23 @@ export interface GameConfig {
   landReminderEnabled: boolean;
 }
 
+/**
+ * Último sorteio do 1º jogador: todo aparelho que vê um sorteio novo chegar roda a mesma animação
+ * (mesma sequência, gerada a partir de `id`) e termina em `firstPlayerId`.
+ */
+export interface FirstPlayerSpin {
+  /** gerado por quem sorteou; é a semente da sequência da animação e não muda quando o servidor carimba o horário */
+  id: string;
+  /** quem participou do sorteio (os não eliminados), na ordem dos assentos */
+  candidateIds: string[];
+}
+
 export interface GameState {
   config: GameConfig;
   players: Player[];
   firstPlayerId: string | null;
+  /** Opcional só pra aceitar estado de versão antiga; null/ausente = sem sorteio animado. */
+  firstPlayerSpin?: FirstPlayerSpin | null;
   currentTurnPlayerId: string | null;
   turnStartedAt: number | null;
   turnNumber: number;

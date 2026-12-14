@@ -67,6 +67,34 @@ export function commanderDamageSources(player: Player, opponent: Player): Comman
   return sources;
 }
 
+/** Dano de comandante recebido de um commander, já com o nome curto de quem causou (resumo do painel). */
+export interface CommanderDamageSummary {
+  sourceId: string;
+  /** iniciais do oponente; com partner, `J2·1` e `J2·2` (um por commander) */
+  name: string;
+  color: string;
+  damage: number;
+}
+
+/**
+ * Resumo do dano de comandante separado por oponente (e por commander, com partner), só os que já causaram dano,
+ * na ordem dos oponentes no sentido horário. Cada commander tem o próprio limite de 21, então não se soma.
+ */
+export function commanderDamageSummary(
+  opponents: { name: string; color: string; commanders: CommanderDamageSource[] }[]
+): CommanderDamageSummary[] {
+  return opponents.flatMap((opponent) =>
+    opponent.commanders
+      .map((commander, index) => ({
+        sourceId: commander.sourceId,
+        name: opponent.commanders.length > 1 ? `${opponent.name}·${index + 1}` : opponent.name,
+        color: opponent.color,
+        damage: commander.damage,
+      }))
+      .filter((summary) => summary.damage > 0)
+  );
+}
+
 /**
  * `seed` (horário da ação que criou o assento) deixa o id igual em todo aparelho que aplicar a mesma ação (sala);
  * sem ele o id leva um pedaço aleatório.
@@ -86,11 +114,6 @@ export function createPlayer(index: number, initialLife: number, seed?: number):
 
 export function createPlayers(count: number, initialLife: number): Player[] {
   return Array.from({ length: count }, (_, i) => createPlayer(i, initialLife));
-}
-
-export function pickRandomPlayerId(players: Player[]): string | null {
-  if (players.length === 0) return null;
-  return players[Math.floor(Math.random() * players.length)].id;
 }
 
 /** Eliminado com vida em 0 ou menos, 10+ marcadores de veneno, ou dano letal de comandante (21+) de um único oponente. */

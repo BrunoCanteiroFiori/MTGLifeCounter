@@ -26,11 +26,13 @@ export function NewGameModal({
   const keyboardInset = useKeyboardInset();
   const [count, setCount] = useState(playerCount);
   const [life, setLife] = useState(initialLife);
+  // o sorteio do 1º jogador só existe aqui: ao começar, todo aparelho da sala vê a mesma animação
+  const [spinFirstPlayer, setSpinFirstPlayer] = useState(true);
   const [initials, setInitials] = useState<string[]>(() =>
     Array.from({ length: MAX_PLAYERS }, (_, index) => seats[index]?.initials ?? "")
   );
 
-  const start = () => onConfirm(count, life, initials.slice(0, count));
+  const start = () => onConfirm(count, life, initials.slice(0, count), spinFirstPlayer);
   const handleStart = () => (gameInProgress && !confirming ? setConfirming(true) : start());
 
   const setSeatInitials = (index: number, text: string) =>
@@ -91,6 +93,26 @@ export function NewGameModal({
             </View>
 
             <Text style={styles.sectionLabel}>Opções</Text>
+            <Pressable
+              style={styles.optionRow}
+              onPress={() => setSpinFirstPlayer(!spinFirstPlayer)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: spinFirstPlayer }}
+              accessibilityLabel="Sortear o 1º jogador"
+            >
+              <View style={styles.optionText}>
+                <Text style={styles.optionTitle}>🎲 Sortear o 1º jogador</Text>
+                <Text style={styles.optionHint}>
+                  Ao começar, sorteia quem joga primeiro, com a animação na mesa e em todos os celulares da sala.
+                </Text>
+              </View>
+              <Switch
+                value={spinFirstPlayer}
+                onValueChange={setSpinFirstPlayer}
+                trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
+                thumbColor={colors.text}
+              />
+            </Pressable>
             <Pressable
               style={styles.optionRow}
               onPress={() => onChangeLandReminder(!landReminderEnabled)}

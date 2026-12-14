@@ -32,11 +32,11 @@ app/_layout.tsx (GameProvider)
       ▼
 app/index.tsx → GameScreen
       │
-      ├── Header: Sortear 1º jogador + 📜 Histórico (HistoryModal, separado por turno) + Novo jogo (abre NewGameModal: nº jogadores, vida inicial, iniciais)
+      ├── Header (uma linha): 📜 Histórico (HistoryModal, separado por turno) + 📱 sala + Novo jogo (abre NewGameModal: nº jogadores, vida inicial, iniciais, sortear o 1º jogador)
       ├── PlayerGrid → PlayerCard (por jogador)
       │        ├── (girado pra quem senta daquele lado, via RotatedView)
       │        ├── página da vida: iniciais, TurnButton, LifeCounter
-      │        └── swipe pra direita → PlayerExtras: CommanderDamageTracker, veneno/contadores → Modais: CounterTracker | ManaTracker | ColorSwatchPicker
+      │        └── arrastar em qualquer direção → PlayerExtras (rolável): CommanderDamageTracker, veneno/contadores → Modais: CounterTracker | ManaTracker | ColorSwatchPicker
       └── CardSearchLauncher (FAB) → busca Scryfall → TokenCarousel → impressão térmica
                         └── PrinterPicker (modal de scan/seleção Bluetooth)
 ```
@@ -52,11 +52,11 @@ O alvo é a **web como PWA**: `npm run build:web` gera `dist/` pra subir em qual
 - Sem rede persistente exceto chamadas pontuais (Scryfall search, MyMemory translate) e, só com sala aberta, o WebSocket do contador no celular (`/sync`, serviço `mtg-sync`) — falha de rede degrada graciosamente (retorna vazio/texto original, ou a sala reconecta sozinha), não quebra o app.
 - Impressão só por Web Bluetooth (Chrome/Edge, site em HTTPS; Safari/iPhone não tem); impressoras Bluetooth Classic (SPP) não são suportadas. Conexão não é persistida entre sessões (sem AsyncStorage).
 - `GameScreen` aplica safe-area insets pra respeitar notch/cutout.
-- Testes automatizados só do servidor de salas (`npm run test:sync`), da trava de vida vista no aparelho (`npm run test:locks`), do histórico de ações (`npm run test:history`) e da sequência de ações da sala (`npm run test:shared`).
+- Testes automatizados só do servidor de salas (`npm run test:sync`), da trava de vida vista no aparelho (`npm run test:locks`), do histórico de ações (`npm run test:history`), da sequência de ações da sala (`npm run test:shared`) e da sequência do sorteio do 1º jogador (`npm run test:spin`).
 - Duas rotas: `index` (a mesa) e `jogador` (o celular de um jogador numa sala, ou quem cria uma sala pelo celular).
 
 ## Contador no celular (salas)
 
-Um tipo só de sala no servidor `mtg-sync`, e **o servidor é sempre a fonte da verdade**: com ou sem tela de mesa, com ou sem celulares, a partida fica nele. O servidor põe as ações de todos os aparelhos numa ordem única (com o horário dele) e cada aparelho aplica a mesma sequência com o mesmo `gameReducer`; a trava da vida é decidida no servidor. Cada aparelho é só uma visão da partida: a tela de mesa (mexe em qualquer painel) é mais um aparelho, e se ela sair, travar ou recarregar os celulares seguem. Qualquer aparelho faz novo jogo, sorteio e encerra a sala pra todos. Sem banco: a sala vive em memória e some com 2h vazia ou 2h sem uso; se o servidor reiniciar, o primeiro aparelho que voltar com o token recria a sala com o estado que tinha.
+Um tipo só de sala no servidor `mtg-sync`, e **o servidor é sempre a fonte da verdade**: com ou sem tela de mesa, com ou sem celulares, a partida fica nele. O servidor põe as ações de todos os aparelhos numa ordem única (com o horário dele) e cada aparelho aplica a mesma sequência com o mesmo `gameReducer`; a trava da vida é decidida no servidor. Cada aparelho é só uma visão da partida: a tela de mesa (mexe em qualquer painel) é mais um aparelho, e se ela sair, travar ou recarregar os celulares seguem. Qualquer aparelho faz novo jogo (com o sorteio do 1º jogador, que tem a mesma animação em todos os aparelhos conectados) e encerra a sala pra todos, e qualquer um busca e imprime tokens na impressora Bluetooth conectada a ele. Sem banco: a sala vive em memória e some com 2h vazia ou 2h sem uso; se o servidor reiniciar, o primeiro aparelho que voltar com o token recria a sala com o estado que tinha.
 
 Ver também: [micro.md](micro.md) (estrutura de pastas e componentes) e [regras-negocio.md](regras-negocio.md) (regras e invariantes).

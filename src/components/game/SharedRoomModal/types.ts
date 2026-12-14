@@ -8,10 +8,7 @@ export interface SharedRoomModalProps {
   peers: SyncPeer[];
   /** este aparelho (marcado como "você" no lugar dele) */
   clientId: string | null;
-  /** partida já começou: o sorteio do 1º jogador fica travado (igual à mesa) */
-  gameInProgress: boolean;
   onNewGame: () => void;
-  onSpinFirstPlayer: () => void;
   onLeave: () => void;
   /** encerrar pra todos só com a conexão de pé */
   canCloseForAll: boolean;

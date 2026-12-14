@@ -10,4 +10,6 @@ export interface ButtonProps {
   icon?: ReactNode;
   /** Pra leitor de tela, quando o rótulo é só um ícone (ex.: "📜"). */
   accessibilityLabel?: string;
+  /** Menos respiro nas laterais (ex.: barra do topo no celular em pé, pra caber tudo numa linha). */
+  compact?: boolean;
 }

@@ -45,5 +45,12 @@ export function useHoldRepeat(onStep: (amount: number) => void, { tapStep, holdS
 
   useEffect(() => stop, [stop]);
 
-  return { onPressIn, onPressOut: stop, onPress };
+  /**
+   * Só existe pra o Pressable do navegador não cancelar o toque: no celular, segurar o dedo dispara o "menu de
+   * contexto" do navegador, e sem onLongPress o react-native-web encerra o toque ali (onPressOut), o que parava a
+   * repetição depois do primeiro passo de 10. Com ele, o menu é bloqueado e o toque segue até soltar.
+   */
+  const onLongPress = useCallback(() => {}, []);
+
+  return { onPressIn, onPressOut: stop, onPress, onLongPress };
 }

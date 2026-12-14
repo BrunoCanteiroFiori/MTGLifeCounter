@@ -24,10 +24,10 @@ src/
       Stepper/
       RotatedView/      # gira o conteúdo em 0/90/180/270° (troca largura/altura em 90/270)
     game/               # UI de domínio "partida"
-      NewGameModal/     # novo jogo: nº de jogadores, vida inicial e iniciais de cada assento
+      NewGameModal/     # novo jogo: nº de jogadores, vida inicial, iniciais de cada assento e sortear o 1º jogador
       HistoryModal/     # histórico da partida com separador por turno e filtro por jogador (mesa e celular)
       SyncModal/        # tela de mesa: cria/abre a sala pelo código, QR/código, celulares por lugar, sair ou encerrar pra todos
-      SharedRoomModal/  # menu da sala no celular: QR/código, aparelhos por lugar, novo jogo, sortear 1º, sair, encerrar pra todos
+      SharedRoomModal/  # menu da sala no celular: QR/código, aparelhos por lugar, novo jogo, sair, encerrar pra todos
     player/             # UI de domínio "jogador"
       ColorSwatchPicker/
       CommanderDamageTracker/
@@ -41,7 +41,7 @@ src/
       TurnButton/       # botão grande de passar turno com turno e cronômetro
       PlayerGrid/        # layout responsivo da grade de PlayerCard
     search/             # UI de domínio "busca de token"
-      CardSearchLauncher/  # FAB + modal de busca + fluxo de impressão (compõe useBluetoothPrinter + useScryfallSearch)
+      CardSearchLauncher/  # FAB (mesa) ou botão próprio via renderTrigger (🔍 na barra do celular) + modal de busca + fluxo de impressão (compõe useBluetoothPrinter + useScryfallSearch)
       PrinterPicker/        # modal de scan/seleção de impressora Bluetooth
       TokenCarousel/        # carrossel de resultados do Scryfall
       ScryfallImage/        # <Image> do Scryfall: baixa pro cache do app (headers do Scryfall) e exibe o arquivo local; spinner/erro na tela
@@ -59,10 +59,10 @@ src/
     useRoomSync.ts         # aparelho na sala (celular ou tela de mesa): aplica a sequência do servidor, fila de ações pendentes, lugar, travas, encerrar
     useTableRoom.ts        # tela de mesa na sala: criar/abrir pelo código/sair, guarda o último estado pra voltar ao recarregar
     useElapsedSeconds.ts   # cronômetro do turno atual
-    useFirstPlayerSpin.ts  # animação de sorteio do 1º jogador
+    useFirstPlayerSpin.ts  # animação do sorteio do 1º jogador, disparada por um firstPlayerSpin novo no estado (mesa e celulares)
     useElementSize.ts      # tamanho de uma View (onLayout + remedida ao mudar a janela)
-    usePanelSwipe.ts       # swipe entre as páginas do card (PanResponder + Animated), no eixo do painel girado
-    useHoldRepeat.ts       # toque = tapStep, segurar = holdStep repetido até soltar (handlers pra Pressable)
+    usePanelSwipe.ts       # swipe entre as páginas do card em qualquer direção e rolagem dos contadores (PanResponder + Animated + scrollTo), no eixo do painel girado
+    useHoldRepeat.ts       # toque = tapStep, segurar = holdStep repetido até soltar (handlers pra Pressable, com onLongPress pro toque não ser cancelado no navegador)
     useLifeChangeIndicator.ts # variação de vida acumulada + contagem de 10s após soltar o botão
     useResponsive.ts       # breakpoint via useWindowDimensions (único ponto de leitura de dimensões)
     useScryfallSearch.ts   # estado da busca de token: voz, texto, resultados, conversão + envio (recebe sendToPrinter)
@@ -98,6 +98,8 @@ src/
     base64.ts                  # toBase64 (usado por png.ts)
     chunkBytes.ts               # chunkBytes — fatia Uint8Array em pedaços de tamanho fixo (puro)
     carouselScroll.ts           # calculateCenteredScrollOffset — offset pra centralizar o item selecionado (limitado às pontas)
+    firstPlayerSpin.ts          # newSpinId, spinWinnerIndex (sorteado a partir do id) e spinFrames (sequência da animação, igual em todo aparelho; puro, testado em tests/firstPlayerSpin.test.mjs)
+    webGestures.ts              # NO_BROWSER_GESTURES: touch-action none no web (painel trata arrastar/segurar sozinho)
     gameProgress.ts             # isGameInProgress — partida em andamento (pede confirmação antes de novo jogo)
     lifeFont.ts                 # calculateLifeFontSize — fonte da vida que cabe na caixa (largura x altura)
     png.ts                     # encodeGrayscalePng — encoder PNG grayscale sem libs externas
@@ -115,7 +117,7 @@ src/
 Cada componente em `components/**/<Nome>/` segue:
 - `index.tsx` — JSX + hooks locais de estado visual (ex: `openModal` no `PlayerCard`)
 - `styles.ts` — `StyleSheet.create`, usa `constants/theme.ts`
-- `types.ts` — `interface <Nome>Props` (quando o componente recebe props externas — `PlayerCard`, `PlayerGrid`, `CommanderDamageTracker`, `TokenCarousel`, etc. têm; `CardSearchLauncher` não, pois não recebe props; `PrinterPicker` tem)
+- `types.ts` — `interface <Nome>Props` (quando o componente recebe props externas — `PlayerCard`, `PlayerGrid`, `CommanderDamageTracker`, `TokenCarousel`, etc. têm; `CardSearchLauncher` tem só o `renderTrigger` opcional; `PrinterPicker` tem)
 
 Componentes de `components/player` e `components/search` são "burros": recebem dados e callbacks via props (`onAdjustLife`, `onAdjustMana`, etc.), não importam `useGameContext`. Só `GameScreen` (screen) consome o Context diretamente — condiz com a regra 3 do `CLAUDE.md`.
 

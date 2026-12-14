@@ -21,11 +21,13 @@ import { useScryfallSearch } from "@/hooks/useScryfallSearch";
 import { PrinterDevice } from "@/types/printer";
 import { extractImageUrl } from "@/utils/scryfallApi";
 import { styles } from "./styles";
+import { CardSearchLauncherProps } from "./types";
 
 const PRINTER_WIDTH_OPTIONS = PRINTER_WIDTHS.map((w) => ({ label: `${w}px`, value: w }));
 const REVEAL_DURATION_MS = 1400;
 
-export function CardSearchLauncher() {
+/** Busca de carta/token com impressão Bluetooth; usada na mesa e no celular de cada jogador. */
+export function CardSearchLauncher({ renderTrigger }: CardSearchLauncherProps = {}) {
   const [modalOpen, setModalOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const printer = useBluetoothPrinter();
@@ -135,21 +137,25 @@ export function CardSearchLauncher() {
 
   return (
     <>
-      {/* recorte na cor do fundo, com a mesma borda dos painéis: o botão parece encaixado entre eles, não por cima */}
-      <View style={styles.fabCutout}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Buscar token"
-          hitSlop={6}
-          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-          onPress={() => setModalOpen(true)}
-        >
-          <View style={styles.searchIcon} pointerEvents="none">
-            <View style={styles.searchLens} />
-            <View style={styles.searchHandle} />
-          </View>
-        </Pressable>
-      </View>
+      {renderTrigger ? (
+        renderTrigger(() => setModalOpen(true))
+      ) : (
+        // recorte na cor do fundo, com a mesma borda dos painéis: o botão parece encaixado entre eles, não por cima
+        <View style={styles.fabCutout}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buscar token"
+            hitSlop={6}
+            style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+            onPress={() => setModalOpen(true)}
+          >
+            <View style={styles.searchIcon} pointerEvents="none">
+              <View style={styles.searchLens} />
+              <View style={styles.searchHandle} />
+            </View>
+          </Pressable>
+        </View>
+      )}
 
       <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>
         <Pressable
