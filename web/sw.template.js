@@ -1,8 +1,8 @@
-/* Service worker do MTG Life Counter (gerado por scripts/build-web.mjs a cada build).
+/* Service worker do TCG Life Counter (gerado por scripts/build-web.mjs a cada build).
  * A versão e a lista de arquivos (marcadores abaixo) são trocadas no build: o arquivo muda a cada deploy, e é isso
  * que faz o navegador baixar a versão nova sozinho. */
 const VERSION = "__BUILD_VERSION__";
-const CACHE = `mtg-life-${VERSION}`;
+const CACHE = `tcg-life-${VERSION}`;
 const PRECACHE = __PRECACHE__;
 const NAVIGATION_TIMEOUT_MS = 3000;
 
@@ -20,7 +20,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("mtg-life-") && key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => (key.startsWith("tcg-life-") || key.startsWith("mtg-life-")) && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

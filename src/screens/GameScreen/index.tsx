@@ -121,7 +121,7 @@ export function GameScreen() {
         // uma linha só, também no celular em pé (botões estreitos lá); o sorteio do 1º fica na tela de novo jogo
         <View style={styles.header}>
           <Text style={styles.title} numberOfLines={1}>
-            MTG <Text style={styles.titleAccent}>Life</Text>
+            TCG <Text style={styles.titleAccent}>Life</Text>
           </Text>
 
           <View style={[styles.headerButtons, isMobile && styles.headerButtonsCompact]}>

@@ -42,4 +42,4 @@ const server = createServer((request, response) => {
 // salas e painel: o upgrade pra WebSocket (/sync e /adm/ws) vai pro servidor de sincronização
 server.on("upgrade", (request, socket, head) => sync.server.emit("upgrade", request, socket, head));
 
-server.listen(port, () => console.log(`MTG Life Counter em http://localhost:${port} (salas em ws://localhost:${port}/sync, painel em /adm)`));
+server.listen(port, () => console.log(`TCG Life Counter em http://localhost:${port} (salas em ws://localhost:${port}/sync, painel em /adm)`));

@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "MTG Life Counter",
-    "slug": "mtg-life-counter",
-    "scheme": "mtglifecounter",
+    "name": "TCG Life Counter",
+    "slug": "tcg-life-counter",
+    "scheme": "tcglifecounter",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "web": {
       "favicon": "./public/icons/favicon-48.png",
-      "name": "MTG Life Counter",
-      "shortName": "MTG Life",
+      "name": "TCG Life Counter",
+      "shortName": "TCG Life",
       "themeColor": "#0B0B10",
       "backgroundColor": "#0B0B10",
       "output": "single"

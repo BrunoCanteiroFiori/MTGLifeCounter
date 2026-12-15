@@ -65,7 +65,7 @@ O app instalado abre em tela cheia, com ícone próprio, e funciona offline depo
 ## Docker e GitHub Actions
 
 - [Dockerfile](../Dockerfile): estágio 1 roda `npm ci` + `npm run build:web` (Node 22); estágio 2 é um `nginx:alpine` servindo `dist/` com a configuração de cache do PWA ([docker/nginx.conf](../docker/nginx.conf)). O container escuta HTTP na porta 80; o HTTPS fica no proxy da frente.
-- [docker-compose.yml](../docker-compose.yml): sobe a imagem publicada (`ghcr.io/brunocanteirofiori/mtglifecounter:latest`) só em `127.0.0.1:8090` (porta em `MTG_PORT`), pra ser servida pelo **proxy HTTPS que já existe no servidor**, com o certificado de lá. Para servidor sem proxy, o perfil opcional `caddy` ([docker/Caddyfile](../docker/Caddyfile)) ocupa 80/443, emite o certificado do Let's Encrypt e renova sozinho.
+- [docker-compose.yml](../docker-compose.yml): sobe a imagem publicada (`ghcr.io/brunocanteirofiori/tcglifecounter:latest`) só em `127.0.0.1:8090` (porta em `MTG_PORT`), pra ser servida pelo **proxy HTTPS que já existe no servidor**, com o certificado de lá. Para servidor sem proxy, o perfil opcional `caddy` ([docker/Caddyfile](../docker/Caddyfile)) ocupa 80/443, emite o certificado do Let's Encrypt e renova sozinho.
 - [.github/workflows/ci.yml](../.github/workflows/ci.yml): em todo PR e push fora da `main`, roda `tsc` e o build web e guarda o `dist/` como artefato.
 - [.github/workflows/deploy.yml](../.github/workflows/deploy.yml): em push na `main` (ou manual pelo Actions), checa tipos, gera a imagem Docker **para ARM (`linux/arm64`, runner `ubuntu-24.04-arm`)**, porque o servidor é aarch64, e publica no GitHub Container Registry com as tags `latest` e o SHA curto. Se os secrets do servidor existirem, entra por SSH e roda `docker compose pull && docker compose up -d`.
 
@@ -152,7 +152,7 @@ cd /opt/mtg-life-counter
 
 O Caddy desse servidor roda no projeto compose `essenzaimoveis` e já ocupa 80/443/8080. O MTG entra na rede dele (`essenzaimoveis_default`) e o Caddy encaminha pelo nome do container, sem expor porta nova:
 
-1. No repositório **MTGLifeCounter**: secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (os mesmos valores do SSH da Essenza) e as variables `DEPLOY_PATH=/opt/mtg-life-counter` e `MTG_PROXY_NETWORK=essenzaimoveis_default`.
+1. No repositório **TCGLifeCounter** (antigo MTGLifeCounter): secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (os mesmos valores do SSH da Essenza) e as variables `DEPLOY_PATH=/opt/mtg-life-counter` e `MTG_PROXY_NETWORK=essenzaimoveis_default`.
 2. No repositório **EssenzaImoveis**, no fim de `deploy/Caddyfile` (o workflow de lá copia esse arquivo a cada deploy, então a mudança tem que ir pro repositório):
 
 ```caddy
@@ -168,7 +168,7 @@ O bloco herda as opções globais de lá (`cert_issuer` com perfil `shortlived`)
 
 O botão 📱 da mesa cria uma sala: cada jogador lê o QR (ou abre `/jogador` e digita o código) e usa o próprio painel no celular, sincronizado nos dois sentidos com a mesa. Isso usa um serviço pequeno à parte, o **`mtg-sync`** ([server/sync-server.mjs](../server/sync-server.mjs), Node 22 sem dependências, salas só em memória):
 
-- No `docker-compose.yml` ele é o serviço `mtg-sync` (imagem `ghcr.io/brunocanteirofiori/mtglifecounter-sync`, gerada pelo mesmo workflow de deploy a partir de [server/Dockerfile](../server/Dockerfile)). Não abre porta nenhuma: o nginx de dentro do container do app repassa `/sync` pra ele pela rede do compose.
+- No `docker-compose.yml` ele é o serviço `mtg-sync` (imagem `ghcr.io/brunocanteirofiori/tcglifecounter-sync`, gerada pelo mesmo workflow de deploy a partir de [server/Dockerfile](../server/Dockerfile)). Não abre porta nenhuma: o nginx de dentro do container do app repassa `/sync` pra ele pela rede do compose.
 - O proxy da frente precisa repassar WebSocket (`Upgrade`/`Connection`, exemplo acima). Caddy (inclusive o do perfil `caddy`) e Traefik já fazem isso sozinhos.
 - Funciona em `http://` também (o WebSocket vira `ws://`); com HTTPS vira `wss://` automaticamente.
 - Reiniciar o `mtg-sync` derruba as salas da memória, mas a mesa reconecta sozinha e recria a sala com o **mesmo código**, e os celulares voltam junto.
@@ -195,7 +195,7 @@ O botão 📱 da mesa cria uma sala: cada jogador lê o QR (ou abre `/jogador` e
 | `DEPLOY_PATH` | não | pasta do `docker-compose.yml` no servidor (padrão `~/mtg-life-counter`; também aceito como *variable*) |
 | `ADMIN_TOKEN` | não | senha do painel `/adm` (sem ela o painel fica desligado) |
 
-**Mesmos nomes da Essenza Imóveis.** O job que atualiza o servidor usa o environment `production`, como lá, e aceita os mesmos nomes. Secrets não passam de um repositório pro outro, então cadastre de novo no MTGLifeCounter (Settings > Environments > production, ou em Secrets and variables > Actions), com os mesmos valores:
+**Mesmos nomes da Essenza Imóveis.** O job que atualiza o servidor usa o environment `production`, como lá, e aceita os mesmos nomes. Secrets não passam de um repositório pro outro, então cadastre de novo no TCGLifeCounter (Settings > Environments > production, ou em Secrets and variables > Actions), com os mesmos valores:
 
 | Nome (igual à Essenza) | Tipo | Uso no MTG |
 | --- | --- | --- |

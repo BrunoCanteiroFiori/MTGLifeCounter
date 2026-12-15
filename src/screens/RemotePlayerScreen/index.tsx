@@ -149,7 +149,7 @@ export function RemotePlayerScreen() {
       <View style={[styles.screen, padding]}>
         <View style={styles.centered}>
           <Text style={styles.title}>
-            MTG <Text style={styles.titleAccent}>Life</Text> no celular
+            TCG <Text style={styles.titleAccent}>Life</Text> no celular
           </Text>
           <Text style={styles.message}>Digite o código da sala que aparece na mesa (botão 📱).</Text>
           <TextInput

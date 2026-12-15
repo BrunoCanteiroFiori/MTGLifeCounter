@@ -9,7 +9,7 @@
 #   docker compose --profile caddy up -d
 services:
   mtg-life-counter:
-    image: ${MTG_IMAGE:-ghcr.io/brunocanteirofiori/mtglifecounter:latest}
+    image: ${MTG_IMAGE:-ghcr.io/brunocanteirofiori/tcglifecounter:latest}
     container_name: mtg-life-counter
     restart: unless-stopped
     ports:
@@ -20,7 +20,7 @@ services:
   # salas do contador no celular (WebSocket) e o painel /adm; o nginx do app repassa /sync e /adm pra cá,
   # não precisa de porta aberta. ADMIN_TOKEN (senha do painel) vem do .env gerado pelo deploy; vazio = painel desligado.
   mtg-sync:
-    image: ${MTG_SYNC_IMAGE:-ghcr.io/brunocanteirofiori/mtglifecounter-sync:latest}
+    image: ${MTG_SYNC_IMAGE:-ghcr.io/brunocanteirofiori/tcglifecounter-sync:latest}
     container_name: mtg-life-counter-sync
     restart: unless-stopped
     environment:

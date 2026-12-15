@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "MTG Life Counter",
-  "short_name": "MTG Life",
+  "name": "TCG Life Counter",
+  "short_name": "TCG Life",
   "description": "Contador de vida para Magic: The Gathering (Commander), com dano de comandante, contadores, turno e busca de tokens.",
   "lang": "pt-BR",
   "start_url": "/",

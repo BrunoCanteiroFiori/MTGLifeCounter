@@ -1,8 +1,8 @@
-# Visão Macro — MTG Life Counter
+# Visão Macro — TCG Life Counter
 
 ## O que é
 
-App de contador de vida pra Magic: The Gathering (foco Commander/EDH: vida inicial 40, 2-8 jogadores). 100% front-end, sem backend, sem persistência — estado vive só na sessão do app.
+App de contador de vida para TCGs. Hoje cobre Magic: The Gathering (foco Commander/EDH: vida inicial 40, 2-8 jogadores); Flesh and Blood está planejado. 100% front-end, sem backend, sem persistência — estado vive só na sessão do app.
 
 ## Stack real
 

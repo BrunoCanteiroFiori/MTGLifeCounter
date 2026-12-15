@@ -46,7 +46,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/brunocanteirofiori/tcglifecounter
           tags: |
             type=raw,value=latest
             type=sha,format=short
@@ -69,7 +69,7 @@ jobs:
         id: meta-sync
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}-sync
+          images: ghcr.io/brunocanteirofiori/tcglifecounter-sync
           tags: |
             type=raw,value=latest
             type=sha,format=short
