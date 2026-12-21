@@ -1,5 +1,6 @@
 import { useGameContext } from "@/context/GameContext";
 import { newSpinId } from "@/utils/firstPlayerSpin";
+import { SeatLayoutId } from "@/utils/seatLayout";
 
 /** Ações de configuração global do jogo (novo jogo, primeiro jogador e opções). */
 export function useGameConfig() {
@@ -18,5 +19,7 @@ export function useGameConfig() {
         ...(spinFirstPlayer ? { firstPlayerSpinId: newSpinId() } : {}),
       }),
     setLandReminderEnabled: (enabled: boolean) => dispatch({ type: "SET_LAND_REMINDER", enabled }),
+    setSeatLayout: (layout: SeatLayoutId) => dispatch({ type: "SET_SEAT_LAYOUT", layout }),
+    swapSeats: (playerId: string, otherPlayerId: string) => dispatch({ type: "SWAP_SEATS", playerId, otherPlayerId }),
   };
 }

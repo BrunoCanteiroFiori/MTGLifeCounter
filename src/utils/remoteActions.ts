@@ -1,6 +1,7 @@
 import { GameAction } from "@/context/gameReducer";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@/constants/defaults";
 import { GameState, MANA_COLORS, MAX_COMMANDERS } from "@/types/game";
+import { isSeatLayoutId } from "@/utils/seatLayout";
 import { TABLE_SEAT } from "@/utils/sharedRoom";
 
 type Fields = Record<string, unknown>;
@@ -60,7 +61,7 @@ const MAX_INITIAL_LIFE = 999;
 
 /**
  * Ações da sala inteira que qualquer aparelho da sala pode fazer (celular mesmo antes de escolher o lugar):
- * novo jogo, sorteio do 1º jogador e o lembrete de land.
+ * novo jogo, sorteio do 1º jogador, o lembrete de land e os assentos (formato da mesa e troca de lugar).
  */
 const ROOM_ACTIONS: Partial<Record<GameAction["type"], (fields: Fields, state: GameState) => boolean>> = {
   START_NEW_GAME: (f) =>
@@ -76,6 +77,11 @@ const ROOM_ACTIONS: Partial<Record<GameAction["type"], (fields: Fields, state: G
     (f.firstPlayerSpinId === undefined || isText(f.firstPlayerSpinId, 40)),
   SET_FIRST_PLAYER: (f, state) => f.playerId === null || state.players.some((player) => player.id === f.playerId),
   SET_LAND_REMINDER: (f) => typeof f.enabled === "boolean",
+  SET_SEAT_LAYOUT: (f) => isSeatLayoutId(f.layout),
+  SWAP_SEATS: (f, state) =>
+    f.playerId !== f.otherPlayerId &&
+    state.players.some((player) => player.id === f.playerId) &&
+    state.players.some((player) => player.id === f.otherPlayerId),
 };
 
 /**

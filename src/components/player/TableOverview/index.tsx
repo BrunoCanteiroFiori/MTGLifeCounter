@@ -11,7 +11,7 @@ import { TableOverviewProps } from "./types";
 /** Dano de comandante que `player` recebeu, separado por oponente (e por commander, com partner). */
 function commanderDamageOf(state: GameState, player: Player) {
   return commanderDamageSummary(
-    getClockwiseOpponents(state.players, player.id).map((opponent) => ({
+    getClockwiseOpponents(state.players, player.id, state.config.seatLayout).map((opponent) => ({
       name: opponent.name,
       color: opponent.color,
       commanders: commanderDamageSources(player, opponent),
@@ -25,7 +25,7 @@ function commanderDamageOf(state: GameState, player: Player) {
  */
 export function TableOverview({ state, ownPlayerId, isSpinning = false, spinHighlightId = null }: TableOverviewProps) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const others = getClockwiseOpponents(state.players, ownPlayerId);
+  const others = getClockwiseOpponents(state.players, ownPlayerId, state.config.seatLayout);
   const open = state.players.find((player) => player.id === openId) ?? null;
 
   if (others.length === 0) return null;
@@ -90,7 +90,7 @@ interface PlayerDetailsProps {
 
 /** Detalhes de um adversário, só leitura. */
 function PlayerDetails({ state, player, ownPlayerId, onClose }: PlayerDetailsProps) {
-  const damageRows = getClockwiseOpponents(state.players, player.id).flatMap((opponent) =>
+  const damageRows = getClockwiseOpponents(state.players, player.id, state.config.seatLayout).flatMap((opponent) =>
     commanderDamageSources(player, opponent).map((source) => ({
       key: source.sourceId,
       label: `${opponent.id === ownPlayerId ? "Você" : opponent.name}${source.label ? ` · ${source.label}` : ""}`,

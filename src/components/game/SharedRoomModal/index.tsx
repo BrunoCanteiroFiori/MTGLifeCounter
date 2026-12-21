@@ -11,7 +11,7 @@ import { SharedRoomModalProps } from "./types";
 const QR_MAX_SIZE = 200;
 
 /**
- * Menu da sala, no celular: código/QR pra chamar os outros, quem está em cada lugar, novo jogo (onde fica o sorteio
+ * Menu da sala, no celular: código/QR pra chamar os outros, quem está em cada lugar, assentos da mesa, novo jogo (onde fica o sorteio
  * do 1º jogador) e encerrar a sala pra todos (com confirmação). Qualquer aparelho da sala pode usar.
  */
 export function SharedRoomModal({
@@ -20,6 +20,7 @@ export function SharedRoomModal({
   peers,
   clientId,
   onNewGame,
+  onSeats,
   onLeave,
   canCloseForAll,
   onCloseForAll,
@@ -106,6 +107,7 @@ export function SharedRoomModal({
             ) : null}
 
             <View style={styles.buttons}>
+              <Button variant="secondary" label="🪑 Assentos" onPress={onSeats} />
               <Button variant="secondary" label="Novo jogo" onPress={onNewGame} />
             </View>
             {confirmClose ? (

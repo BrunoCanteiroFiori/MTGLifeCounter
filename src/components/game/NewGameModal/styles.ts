@@ -18,9 +18,13 @@ export const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
+    // pouca folga à direita: a barra de rolagem fica rente à borda e o respiro vai no conteúdo (content)
+    paddingVertical: spacing.lg,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
   },
   content: {
+    paddingRight: spacing.md,
     gap: spacing.md,
   },
   title: {
@@ -44,42 +48,68 @@ export const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.8,
   },
-  seats: {
+  layoutOptions: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  seat: {
-    flexGrow: 1,
-    flexBasis: 110,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
+  layoutOption: {
+    flex: 1,
+    gap: spacing.xs,
+    padding: spacing.sm,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
     borderWidth: 2,
+    borderColor: colors.border,
     backgroundColor: colors.surfaceAlt,
   },
-  seatNumber: {
-    width: 26,
-    height: 26,
-    borderRadius: radius.full,
+  layoutOptionActive: {
+    borderColor: colors.accent,
+  },
+  layoutOptionPressed: {
+    opacity: 0.75,
+  },
+  layoutSeat: {
+    flex: 1,
+    borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
   },
-  seatNumberText: {
+  layoutSeatText: {
     color: colors.text,
     fontSize: fontSize.sm,
     fontWeight: "800",
   },
-  input: {
+  layoutLabel: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  layoutLabelActive: {
+    color: colors.accent,
+  },
+  /** assento do desenho grande: faixa na cor do jogador e o campo das iniciais no centro */
+  mapSeat: {
     flex: 1,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    backgroundColor: colors.surfaceAlt,
+    overflow: "hidden",
+    justifyContent: "center",
+  },
+  mapSeatBand: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 6,
+  },
+  mapInput: {
     minWidth: 0,
     color: colors.text,
     fontSize: fontSize.lg,
     fontWeight: "800",
     letterSpacing: 2,
+    textAlign: "center",
     paddingVertical: spacing.xs,
   },
   optionRow: {

@@ -1,4 +1,5 @@
 import type { HistoryEntry } from "@/types/history";
+import type { SeatLayoutId } from "@/utils/seatLayout";
 
 export type ManaColor = "W" | "U" | "B" | "R" | "G" | "C";
 
@@ -45,6 +46,11 @@ export interface GameConfig {
   initialLife: number;
   /** Opcional: botão de lembrete "já joguei a land do turno" no painel do jogador da vez. */
   landReminderEnabled: boolean;
+  /**
+   * Formato da mesa (com cabeceira ou só nos dois lados); vale pra sala inteira e continua no jogo novo.
+   * Ausente = o padrão do nº de jogadores (ver seatLayout.ts).
+   */
+  seatLayout?: SeatLayoutId;
 }
 
 /**
