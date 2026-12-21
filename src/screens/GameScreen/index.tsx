@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/common/Button";
 import { HistoryModal } from "@/components/game/HistoryModal";
 import { NewGameModal } from "@/components/game/NewGameModal";
+import { SeatLayoutModal } from "@/components/game/SeatLayoutModal";
 import { SyncModal } from "@/components/game/SyncModal";
 import { PlayerCard } from "@/components/player/PlayerCard";
 import { PlayerGrid } from "@/components/player/PlayerGrid";
@@ -24,13 +25,8 @@ import { isGameInProgress } from "@/utils/gameProgress";
 import { PLAYER_ROUTE, getSyncUrl } from "@/utils/syncConfig";
 import { createRoom } from "@/utils/syncSocket";
 import { loadClientId, saveRoomToken } from "@/utils/syncStorage";
-import {
-  commanderDamageSources,
-  defaultInitials,
-  getClockwiseOpponents,
-  getSearchFabLeft,
-  isEliminated,
-} from "@/utils/players";
+import { commanderDamageSources, getClockwiseOpponents, isDefaultInitials, isEliminated } from "@/utils/players";
+import { resolveSeatGrid, searchFabLeft } from "@/utils/seatLayout";
 import { styles } from "./styles";
 
 /** Aviso no painel cuja vida outro aparelho está mexendo (a mesa fica bloqueada até ele terminar). */
@@ -43,7 +39,10 @@ const LIFE_LOCK_LABEL: Record<NonNullable<LifeLockHolder> | "none", string | nul
 export function GameScreen() {
   const { state, room } = useGameContext();
   const { isMobile } = useResponsive();
-  const { config, firstPlayerId, startNewGame, setLandReminderEnabled } = useGameConfig();
+  const { config, firstPlayerId, startNewGame, setLandReminderEnabled, setSeatLayout, swapSeats } = useGameConfig();
+  const [seatsOpen, setSeatsOpen] = useState(false);
+  // botão de busca (e o de mostrar a barra) no encontro de colunas do formato atual da mesa
+  const fabLeft = `${searchFabLeft(resolveSeatGrid(state.players.length, config.seatLayout)) * 100}%` as const;
   const actions = usePlayerActions();
   // sorteio do 1º jogador (feito na tela de novo jogo): a animação roda aqui e em todo celular da sala
   const { isSpinning, highlightId } = useFirstPlayerSpin(state);
@@ -92,7 +91,7 @@ export function GameScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const opponentsOf = (player: Player) =>
-    getClockwiseOpponents(state.players, player.id).map((opponent) => ({
+    getClockwiseOpponents(state.players, player.id, state.config.seatLayout).map((opponent) => ({
       id: opponent.id,
       name: opponent.name,
       color: opponent.color,
@@ -100,8 +99,8 @@ export function GameScreen() {
     }));
 
   // iniciais padrão (J1, J2...) não são pré-preenchidas: aparecem só como dica no campo
-  const seats = state.players.map((player, index) => ({
-    initials: player.name === defaultInitials(index) ? "" : player.name,
+  const seats = state.players.map((player) => ({
+    initials: isDefaultInitials(player.name) ? "" : player.name,
     color: player.color,
   }));
 
@@ -132,6 +131,13 @@ export function GameScreen() {
               label="📜"
               accessibilityLabel="Histórico da partida"
               onPress={() => setHistoryOpen(true)}
+            />
+            <Button
+              compact={isMobile}
+              variant="secondary"
+              label="🪑"
+              accessibilityLabel="Assentos da mesa"
+              onPress={() => setSeatsOpen(true)}
             />
             {room.available ? (
               <Button
@@ -164,7 +170,7 @@ export function GameScreen() {
             // na mesma divisa de colunas do botão de busca: cai no vão entre painéis, não em cima de um
             style={({ pressed }) => [
               styles.headerShow,
-              { left: `${getSearchFabLeft(state.players.length) * 100}%` },
+              { left: fabLeft },
               pressed && styles.headerTogglePressed,
             ]}
             onPress={() => setHeaderHidden(false)}
@@ -174,6 +180,7 @@ export function GameScreen() {
         ) : null}
         <PlayerGrid
           players={state.players}
+          layoutId={config.seatLayout}
           renderCard={(player, rotation) => (
             <PlayerCard
               player={player}
@@ -217,7 +224,7 @@ export function GameScreen() {
         <View
           style={[
             styles.fabCenter,
-            { left: `${getSearchFabLeft(state.players.length) * 100}%`, pointerEvents: "box-none" },
+            { left: fabLeft, pointerEvents: "box-none" },
           ]}
         >
           <CardSearchLauncher />
@@ -244,6 +251,16 @@ export function GameScreen() {
 
       {historyOpen ? <HistoryModal state={state} onClose={() => setHistoryOpen(false)} /> : null}
 
+      {seatsOpen ? (
+        <SeatLayoutModal
+          players={state.players}
+          layoutId={config.seatLayout}
+          onSetLayout={setSeatLayout}
+          onSwapSeats={swapSeats}
+          onClose={() => setSeatsOpen(false)}
+        />
+      ) : null}
+
       {newGameOpen ? (
         <NewGameModal
           playerCount={config.playerCount}
@@ -252,6 +269,8 @@ export function GameScreen() {
           gameInProgress={gameInProgress}
           landReminderEnabled={config.landReminderEnabled}
           onChangeLandReminder={setLandReminderEnabled}
+          seatLayout={config.seatLayout}
+          onChangeSeatLayout={setSeatLayout}
           onCancel={() => setNewGameOpen(false)}
           onConfirm={(playerCount, initialLife, initials, spinFirstPlayer) => {
             startNewGame(playerCount, initialLife, initials, spinFirstPlayer);

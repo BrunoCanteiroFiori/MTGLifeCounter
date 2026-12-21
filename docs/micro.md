@@ -27,10 +27,12 @@ src/
       Stepper/
       RotatedView/      # gira o conteúdo em 0/90/180/270° (troca largura/altura em 90/270)
     game/               # UI de domínio "partida"
-      NewGameModal/     # novo jogo: nº de jogadores, vida inicial, iniciais de cada assento e sortear o 1º jogador
+      NewGameModal/     # novo jogo: nº de jogadores, vida inicial, formato da mesa, iniciais no desenho da mesa e sortear o 1º jogador
       HistoryModal/     # histórico da partida com separador por turno e filtro por jogador (mesa e celular)
       SyncModal/        # tela de mesa: cria/abre a sala pelo código, QR/código, celulares por lugar, sair ou encerrar pra todos
-      SharedRoomModal/  # menu da sala no celular: QR/código, aparelhos por lugar, novo jogo, sair, encerrar pra todos
+      SharedRoomModal/  # menu da sala no celular: QR/código, aparelhos por lugar, assentos, novo jogo, sair, encerrar pra todos
+      SeatLayoutModal/  # assentos da mesa (mesa e celular): formato da mesa (dois lados / com cabeceira) e trocar jogadores de lugar
+      SeatMap/          # desenho da mesa vista de cima no formato atual, cada assento no lugar dele (novo jogo, assentos, lugar do celular)
     player/             # UI de domínio "jogador"
       ColorSwatchPicker/
       CommanderDamageTracker/
@@ -59,6 +61,7 @@ src/
     useGameConfig.ts       # config global (jogadores, vida inicial, 1º jogador, reset)
     usePlayerActions.ts    # mutações por jogador (vida, cor, dano cmd, veneno, mana, contadores)
     useTurn.ts             # jogador ativo, turno, avançar turno
+    useTapSound.ts         # bipe dos toques no celular, com ligar/desligar guardado no aparelho
     useRoomSync.ts         # aparelho na sala (celular ou tela de mesa): aplica a sequência do servidor, fila de ações pendentes, lugar, travas, encerrar
     useTableRoom.ts        # tela de mesa na sala: criar/abrir pelo código/sair, guarda o último estado pra voltar ao recarregar
     useElapsedSeconds.ts   # cronômetro do turno atual
@@ -84,14 +87,17 @@ src/
   constants/
     defaults.ts           # DEFAULT_CONFIG, MIN/MAX_PLAYERS, EMPTY_MANA_POOL
     breakpoints.ts         # mobile/tablet/desktop + getBreakpoint()
-    layout.ts              # PLAYER_ROW_LAYOUT (7, 8 e 2/4 jogadores por linha), PLAYER_COLUMN_LAYOUT (3, 5, 6 em colunas), medidas do modal de token em paisagem
+    layout.ts              # SeatRotation (reexportado de utils/seatLayout.ts), medidas do modal de token em paisagem, swipe e botão de busca
     theme.ts               # colors, PLAYER_COLOR_PALETTE, spacing, radius, fontSize
     printer.ts             # PRINTER_WIDTHS, DEFAULT_PRINTER_WIDTH + constantes BLE (UUIDs de serviço conhecidos, tamanho do bloco, delay entre chunks)
     mtgDictionary.ts        # dicionário PT->termos Scryfall (números, keywords, tipos de criatura)
 
   utils/
     serviceWorker.ts            # registro do service worker e checagem de versão nova (só no build web de produção)
-    players.ts             # createPlayer(s), normalizeInitials, pickRandomPlayerId, getSeatOrder, getSeatRotations, toPanelAxes (puro)
+    players.ts             # createPlayer(s), normalizeInitials, isDefaultInitials, getSeatOrder/getClockwiseOpponents (no formato da mesa), toPanelAxes (puro)
+    seatLayout.ts          # formatos da mesa por nº de jogadores (SEAT_LAYOUTS), ordem horária, rotação de cada assento e posição do botão de busca (puro, testado em tests/seatLayout.test.mjs)
+    tapSound.ts            # playTapSound: bipe curtinho do Web Audio pros toques do celular "controle"
+    actionTone.ts          # actionTone: tom do bipe de cada ação (bom, ruim ou neutro pro jogador)
     formatTime.ts           # formatMinutesSeconds
     scryfallApi.ts           # searchCardSmart, extractImageUrl/ThumbnailUrl (chama API Scryfall)
     queryParser.ts           # parseCardQuery — extrai P/T, keywords, tipo de fala/texto PT/EN

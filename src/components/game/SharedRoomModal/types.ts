@@ -9,6 +9,8 @@ export interface SharedRoomModalProps {
   /** este aparelho (marcado como "você" no lugar dele) */
   clientId: string | null;
   onNewGame: () => void;
+  /** abre os assentos da mesa (formato e troca de lugar) */
+  onSeats: () => void;
   onLeave: () => void;
   /** encerrar pra todos só com a conexão de pé */
   canCloseForAll: boolean;

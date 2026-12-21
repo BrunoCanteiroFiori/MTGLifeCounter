@@ -40,6 +40,29 @@
         height: 100%;
         flex: 1;
       }
+      /* barra de rolagem discreta (modais, contadores, histórico): fina, sem trilho e translúcida no fundo escuro */
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+      }
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track,
+      ::-webkit-scrollbar-corner {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.18);
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.32);
+      }
+      ::-webkit-scrollbar-button {
+        display: none;
+      }
     </style>
   </head>
 

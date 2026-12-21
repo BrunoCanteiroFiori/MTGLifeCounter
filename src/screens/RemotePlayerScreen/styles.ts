@@ -44,27 +44,22 @@ export const styles = StyleSheet.create({
   },
   seats: {
     width: "100%",
-    maxWidth: 420,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.md,
+    maxWidth: 520,
   },
   seat: {
-    flexGrow: 1,
-    flexBasis: 140,
-    minHeight: 88,
-    borderRadius: radius.lg,
+    flex: 1,
+    borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
-    padding: spacing.md,
-    gap: spacing.xs,
+    padding: spacing.xs,
+    gap: 2,
   },
   seatPressed: {
     opacity: 0.75,
   },
   seatName: {
     color: colors.text,
-    fontSize: fontSize.xl,
+    fontSize: fontSize.lg,
     fontWeight: "900",
   },
   seatLife: {

@@ -6,6 +6,7 @@ import {
   HISTORY_MERGE_WINDOW_MS,
 } from "@/constants/defaults";
 import { CommanderArt, GameState, MAX_COMMANDERS, ManaColor } from "@/types/game";
+import { SeatLayoutId, keepClockwiseOrder, resolveSeatGrid } from "@/utils/seatLayout";
 import { spinWinnerIndex } from "@/utils/firstPlayerSpin";
 import { recordHistory } from "@/utils/history";
 import {
@@ -28,6 +29,10 @@ type GameActionBody =
   | { type: "SET_FIRST_PLAYER"; playerId: string | null }
   | { type: "ADVANCE_TURN" }
   | { type: "SET_LAND_REMINDER"; enabled: boolean }
+  /** formato da mesa (com cabeceira ou dois lados), da sala inteira; não mexe na partida */
+  | { type: "SET_SEAT_LAYOUT"; layout: SeatLayoutId }
+  /** troca dois jogadores de lugar na mesa (cada um leva o próprio painel: vida, cor, contadores...) */
+  | { type: "SWAP_SEATS"; playerId: string; otherPlayerId: string }
   | { type: "MARK_LAND_PLAYED" }
   | { type: "ADJUST_LIFE"; playerId: string; delta: number }
   | { type: "ADJUST_COMMANDER_DAMAGE"; playerId: string; sourceId: string; delta: number }
@@ -167,7 +172,7 @@ function applyAction(state: GameState, action: GameAction, now: number): GameSta
 
     case "ADVANCE_TURN": {
       if (state.players.length === 0 || !state.currentTurnPlayerId) return state;
-      const seatOrder = getSeatOrder(state.players);
+      const seatOrder = getSeatOrder(state.players, state.config.seatLayout);
       const nextPlayerId = nextActivePlayerId(seatOrder, state.currentTurnPlayerId);
       if (!nextPlayerId) return state; // todos eliminados, nada pra avançar
       // turno só incrementa quando a rodada dá a volta completa e passa pelo assento do jogador inicial (mesmo eliminado)
@@ -187,6 +192,27 @@ function applyAction(state: GameState, action: GameAction, now: number): GameSta
       return state.config.landReminderEnabled === action.enabled
         ? state
         : { ...state, config: { ...state.config, landReminderEnabled: action.enabled } };
+
+    case "SET_SEAT_LAYOUT": {
+      if (state.config.seatLayout === action.layout) return state;
+      // as pessoas continuam sentadas na mesma volta: os painéis mudam de posição mantendo a ordem horária (e os turnos)
+      const count = state.players.length;
+      const players = keepClockwiseOrder(
+        state.players,
+        resolveSeatGrid(count, state.config.seatLayout),
+        resolveSeatGrid(count, action.layout)
+      );
+      return { ...state, players, config: { ...state.config, seatLayout: action.layout } };
+    }
+
+    case "SWAP_SEATS": {
+      const from = state.players.findIndex((p) => p.id === action.playerId);
+      const to = state.players.findIndex((p) => p.id === action.otherPlayerId);
+      if (from < 0 || to < 0 || from === to) return state;
+      const players = [...state.players];
+      [players[from], players[to]] = [players[to], players[from]];
+      return { ...state, players };
+    }
 
     case "MARK_LAND_PLAYED":
       // só faz sentido com turno rolando; desmarca sozinho no próximo ADVANCE_TURN

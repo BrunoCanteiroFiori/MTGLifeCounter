@@ -2,11 +2,13 @@ import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 
 import { Button } from "@/components/common/Button";
+import { SeatMap } from "@/components/game/SeatMap";
 import { Stepper } from "@/components/common/Stepper";
 import { INITIAL_LIFE_STEP, INITIALS_MAX_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "@/constants/defaults";
 import { colors, spacing } from "@/constants/theme";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { colorForIndex, defaultInitials } from "@/utils/players";
+import { SeatLayoutId, keepClockwiseOrder, resolveSeatGrid, seatLayoutsFor } from "@/utils/seatLayout";
 import { styles } from "./styles";
 import { NewGameModalProps } from "./types";
 
@@ -18,6 +20,8 @@ export function NewGameModal({
   gameInProgress,
   landReminderEnabled,
   onChangeLandReminder,
+  seatLayout,
+  onChangeSeatLayout,
   onConfirm,
   onCancel,
 }: NewGameModalProps) {
@@ -35,6 +39,18 @@ export function NewGameModal({
   const start = () => onConfirm(count, life, initials.slice(0, count), spinFirstPlayer);
   const handleStart = () => (gameInProgress && !confirming ? setConfirming(true) : start());
 
+  const layouts = seatLayoutsFor(count);
+  const currentLayoutId = (layouts.find((layout) => layout.id === seatLayout) ?? layouts[0])?.id;
+  const seatColor = (index: number) => seats[index]?.color ?? colorForIndex(index);
+
+  // trocar o formato não embaralha os nomes: as iniciais já digitadas seguem a mesma volta na mesa nova
+  const changeLayout = (layout: SeatLayoutId) => {
+    if (layout === currentLayoutId) return;
+    const moved = keepClockwiseOrder(initials.slice(0, count), resolveSeatGrid(count, currentLayoutId), resolveSeatGrid(count, layout));
+    setInitials((current) => [...moved, ...current.slice(count)]);
+    onChangeSeatLayout(layout);
+  };
+
   const setSeatInitials = (index: number, text: string) =>
     setInitials((current) => current.map((value, i) => (i === index ? text.toUpperCase() : value)));
 
@@ -45,7 +61,9 @@ export function NewGameModal({
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View>
               <Text style={styles.title}>Novo jogo</Text>
-              <Text style={styles.subtitle}>Escolha os jogadores e digite as iniciais de cada um.</Text>
+              <Text style={styles.subtitle}>
+                Escolha o formato da mesa e escreva as iniciais de cada pessoa no lugar onde ela está sentada.
+              </Text>
             </View>
 
             <View style={styles.configRow}>
@@ -66,17 +84,60 @@ export function NewGameModal({
               />
             </View>
 
-            <Text style={styles.sectionLabel}>Iniciais</Text>
-            <View style={styles.seats}>
-              {Array.from({ length: count }, (_, index) => {
-                const color = seats[index]?.color ?? colorForIndex(index);
+            {layouts.length > 1 ? (
+              <>
+                <Text style={styles.sectionLabel}>Formato da mesa</Text>
+                <View style={styles.layoutOptions}>
+                  {layouts.map((layout) => {
+                    const active = layout.id === currentLayoutId;
+                    // prévia de como fica: cada assento do formato mostra quem vai parar ali (mesma volta da mesa)
+                    const source = keepClockwiseOrder(
+                      Array.from({ length: count }, (_, index) => index),
+                      resolveSeatGrid(count, currentLayoutId),
+                      layout.grid
+                    );
+                    return (
+                      <Pressable
+                        key={layout.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Formato ${layout.label}`}
+                        style={({ pressed }) => [styles.layoutOption, active && styles.layoutOptionActive, pressed && styles.layoutOptionPressed]}
+                        onPress={() => changeLayout(layout.id)}
+                      >
+                        <SeatMap
+                          grid={layout.grid}
+                          renderSeat={(index) => (
+                            <View style={[styles.layoutSeat, { backgroundColor: seatColor(source[index]) }]}>
+                              <Text style={styles.layoutSeatText} numberOfLines={1}>
+                                {initials[source[index]] || defaultInitials(source[index])}
+                              </Text>
+                            </View>
+                          )}
+                        />
+                        <Text style={[styles.layoutLabel, active && styles.layoutLabelActive]}>
+                          {active ? "✓ " : ""}
+                          {layout.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+
+            <Text style={styles.sectionLabel}>Quem senta onde</Text>
+            <Text style={styles.subtitle}>A tela fica deitada no meio da mesa; o desenho é a mesa vista de cima, como na tela.</Text>
+            <SeatMap
+              grid={resolveSeatGrid(count, currentLayoutId)}
+              large
+              renderSeat={(index) => {
+                const color = seatColor(index);
                 return (
-                  <View key={index} style={[styles.seat, { borderColor: color }]}>
-                    <View style={[styles.seatNumber, { backgroundColor: color }]}>
-                      <Text style={styles.seatNumberText}>{index + 1}</Text>
-                    </View>
+                  <View style={[styles.mapSeat, { borderColor: color }]}>
+                    <View style={[styles.mapSeatBand, { backgroundColor: color }]} />
                     <TextInput
-                      style={styles.input}
+                      style={styles.mapInput}
                       value={initials[index]}
                       onChangeText={(text) => setSeatInitials(index, text)}
                       placeholder={defaultInitials(index)}
@@ -89,8 +150,8 @@ export function NewGameModal({
                     />
                   </View>
                 );
-              })}
-            </View>
+              }}
+            />
 
             <Text style={styles.sectionLabel}>Opções</Text>
             <Pressable

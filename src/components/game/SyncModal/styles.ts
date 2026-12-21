@@ -18,9 +18,13 @@ export const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
+    // pouca folga à direita: a barra de rolagem fica rente à borda e o respiro vai no conteúdo (content)
+    paddingVertical: spacing.lg,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
   },
   content: {
+    paddingRight: spacing.md,
     gap: spacing.md,
   },
   title: {

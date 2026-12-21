@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/common/Button";
 import { HistoryModal } from "@/components/game/HistoryModal";
 import { NewGameModal } from "@/components/game/NewGameModal";
+import { SeatLayoutModal } from "@/components/game/SeatLayoutModal";
+import { SeatMap } from "@/components/game/SeatMap";
 import { SharedRoomModal } from "@/components/game/SharedRoomModal";
 import { PlayerCard } from "@/components/player/PlayerCard";
 import { TableOverview } from "@/components/player/TableOverview";
@@ -16,12 +18,15 @@ import { GameAction, gameReducer, initialGameState } from "@/context/gameReducer
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { useFirstPlayerSpin } from "@/hooks/useFirstPlayerSpin";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
+import { useTapSound } from "@/hooks/useTapSound";
 import { LifeLockHolder, RoomProblem, RoomSync, useRoomSync } from "@/hooks/useRoomSync";
 import { GameState, Player } from "@/types/game";
 import { SyncStatus } from "@/types/sync";
+import { actionTone } from "@/utils/actionTone";
 import { isGameInProgress } from "@/utils/gameProgress";
 import { newSpinId } from "@/utils/firstPlayerSpin";
-import { commanderDamageSources, defaultInitials, getClockwiseOpponents, isEliminated } from "@/utils/players";
+import { commanderDamageSources, getClockwiseOpponents, isDefaultInitials, isEliminated } from "@/utils/players";
+import { SeatLayoutId, resolveSeatGrid } from "@/utils/seatLayout";
 import { ROOM_CODE_LENGTH, ROOM_CODE_PATTERN, getSyncUrl, normalizeRoomCode } from "@/utils/syncConfig";
 import { createRoom as createServerRoom } from "@/utils/syncSocket";
 import { saveRoomToken } from "@/utils/syncStorage";
@@ -53,8 +58,8 @@ function lifeLockLabel(sync: RoomSync, playerId: string): string | null {
 }
 
 function seatsOf(state: GameState) {
-  return state.players.map((player, index) => ({
-    initials: player.name === defaultInitials(index) ? "" : player.name,
+  return state.players.map((player) => ({
+    initials: isDefaultInitials(player.name) ? "" : player.name,
     color: player.color,
   }));
 }
@@ -65,6 +70,7 @@ function newRoomState(
   initialLife: number,
   initials: string[],
   landReminderEnabled: boolean,
+  seatLayout: SeatLayoutId | undefined,
   spinFirstPlayer: boolean
 ): GameState {
   const started = gameReducer(initialGameState, {
@@ -74,7 +80,8 @@ function newRoomState(
     initials,
     ...(spinFirstPlayer ? { firstPlayerSpinId: newSpinId() } : {}),
   });
-  return gameReducer(started, { type: "SET_LAND_REMINDER", enabled: landReminderEnabled });
+  const withOptions = gameReducer(started, { type: "SET_LAND_REMINDER", enabled: landReminderEnabled });
+  return seatLayout ? gameReducer(withOptions, { type: "SET_SEAT_LAYOUT", layout: seatLayout }) : withOptions;
 }
 
 /** Tela do celular do jogador: entra na sala, escolhe o lugar e usa o próprio painel, sincronizado com a mesa. */
@@ -91,9 +98,17 @@ export function RemotePlayerScreen() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [newRoomLandReminder, setNewRoomLandReminder] = useState(DEFAULT_CONFIG.landReminderEnabled);
+  const [newRoomSeatLayout, setNewRoomSeatLayout] = useState<SeatLayoutId | undefined>(undefined);
   const sync = useRoomSync(code);
   const player = sync.state?.players.find((p) => p.id === sync.seatPlayerId) ?? null;
   useScreenWakeLock(player !== null);
+  // bipe curtinho a cada toque no próprio painel: o jogador sente que o celular "controle" registrou
+  const tapSound = useTapSound();
+  const sendFromPanel = (action: GameAction) => {
+    const sent = sync.dispatch(action);
+    if (sent) tapSound.play(actionTone(action));
+    return sent;
+  };
   // sorteio do 1º jogador feito aqui, na mesa ou em outro celular: a mesma animação em todo aparelho da sala
   const spin = useFirstPlayerSpin(sync.state);
 
@@ -111,7 +126,7 @@ export function RemotePlayerScreen() {
     setNewGameOpen(false);
     setCreating(true);
     setCreateError(null);
-    createServerRoom(syncUrl, sync.clientId, newRoomState(playerCount, initialLife, initials, newRoomLandReminder, spinFirstPlayer))
+    createServerRoom(syncUrl, sync.clientId, newRoomState(playerCount, initialLife, initials, newRoomLandReminder, newRoomSeatLayout, spinFirstPlayer))
       .then(async (room) => {
         await saveRoomToken(room.code, room.token);
         setCreating(false);
@@ -184,6 +199,8 @@ export function RemotePlayerScreen() {
             gameInProgress={false}
             landReminderEnabled={newRoomLandReminder}
             onChangeLandReminder={setNewRoomLandReminder}
+            seatLayout={newRoomSeatLayout}
+            onChangeSeatLayout={setNewRoomSeatLayout}
             onCancel={() => setNewGameOpen(false)}
             onConfirm={createRoom}
           />
@@ -258,21 +275,31 @@ export function RemotePlayerScreen() {
         <View style={styles.centered}>
           <Text style={styles.title}>Qual é o seu lugar?</Text>
           <Text style={styles.message}>
-            Sala {code}. Toque no seu painel. Dá pra trocar depois.
+            Sala {code}. A mesa vista de cima, como na tela: toque onde você está sentado. Dá pra trocar depois.
           </Text>
+          {/* o lugar no desenho da mesa (não numa lista): cada um acha o próprio assento pela posição */}
           <View style={styles.seats}>
-            {sync.state.players.map((seat) => (
-              <Pressable
-                key={seat.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Sou ${seat.name}`}
-                style={({ pressed }) => [styles.seat, { backgroundColor: seat.color }, pressed && styles.seatPressed]}
-                onPress={() => sync.chooseSeat(seat.id)}
-              >
-                <Text style={styles.seatName}>{seat.name}</Text>
-                <Text style={styles.seatLife}>❤ {seat.life}</Text>
-              </Pressable>
-            ))}
+            <SeatMap
+              grid={resolveSeatGrid(sync.state.players.length, sync.state.config.seatLayout)}
+              large
+              renderSeat={(index) => {
+                const seat = sync.state?.players[index];
+                if (!seat) return null;
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sou ${seat.name}`}
+                    style={({ pressed }) => [styles.seat, { backgroundColor: seat.color }, pressed && styles.seatPressed]}
+                    onPress={() => sync.chooseSeat(seat.id)}
+                  >
+                    <Text style={styles.seatName} numberOfLines={1}>
+                      {seat.name}
+                    </Text>
+                    <Text style={styles.seatLife}>❤ {seat.life}</Text>
+                  </Pressable>
+                );
+              }}
+            />
           </View>
           <Button variant="secondary" label="Chamar os outros / menu da sala" onPress={() => setRoomMenuOpen(true)} />
         </View>
@@ -307,6 +334,15 @@ export function RemotePlayerScreen() {
         />
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={tapSound.enabled ? "Desligar o som dos toques" : "Ligar o som dos toques"}
+          style={styles.topBarButton}
+          hitSlop={8}
+          onPress={tapSound.toggle}
+        >
+          <Text style={styles.topBarButtonText}>{tapSound.enabled ? "🔊" : "🔇"}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Histórico da partida"
           style={styles.topBarButton}
           hitSlop={8}
@@ -335,7 +371,7 @@ export function RemotePlayerScreen() {
         <RemotePlayerCard
           state={sync.state}
           player={player}
-          dispatch={sync.dispatch}
+          dispatch={sendFromPanel}
           lifeLockLabel={lifeLockLabel(sync, player.id)}
           isSpinning={spin.isSpinning}
           isSpinHighlight={spin.isSpinning && spin.highlightId === player.id}
@@ -373,6 +409,7 @@ function SharedRoomOverlays({
   onLeave,
 }: SharedRoomOverlaysProps) {
   const gameInProgress = isGameInProgress(state);
+  const [seatsOpen, setSeatsOpen] = useState(false);
   return (
     <>
       {menuOpen ? (
@@ -382,12 +419,25 @@ function SharedRoomOverlays({
           peers={sync.peers}
           clientId={sync.clientId}
           onNewGame={onOpenNewGame}
+          onSeats={() => {
+            onCloseMenu();
+            setSeatsOpen(true);
+          }}
           onLeave={onLeave}
           canCloseForAll={sync.status === "online"}
           onCloseForAll={() => {
             if (sync.closeRoom()) onCloseMenu();
           }}
           onClose={onCloseMenu}
+        />
+      ) : null}
+      {seatsOpen ? (
+        <SeatLayoutModal
+          players={state.players}
+          layoutId={state.config.seatLayout}
+          onSetLayout={(layout) => sync.dispatch({ type: "SET_SEAT_LAYOUT", layout })}
+          onSwapSeats={(playerId, otherPlayerId) => sync.dispatch({ type: "SWAP_SEATS", playerId, otherPlayerId })}
+          onClose={() => setSeatsOpen(false)}
         />
       ) : null}
       {newGameOpen ? (
@@ -398,6 +448,8 @@ function SharedRoomOverlays({
           gameInProgress={gameInProgress}
           landReminderEnabled={state.config.landReminderEnabled}
           onChangeLandReminder={(enabled) => sync.dispatch({ type: "SET_LAND_REMINDER", enabled })}
+          seatLayout={state.config.seatLayout}
+          onChangeSeatLayout={(layout) => sync.dispatch({ type: "SET_SEAT_LAYOUT", layout })}
           onCancel={onCloseNewGame}
           onConfirm={(playerCount, initialLife, initials, spinFirstPlayer) => {
             sync.dispatch({
@@ -443,7 +495,7 @@ function SpinBanner({ state, highlightId }: { state: GameState; highlightId: str
 function RemotePlayerCard({ state, player, dispatch, lifeLockLabel, isSpinning, isSpinHighlight }: RemotePlayerCardProps) {
   const turnSeconds = useElapsedSeconds(state.turnStartedAt);
   const playerId = player.id;
-  const opponents = getClockwiseOpponents(state.players, playerId).map((opponent) => ({
+  const opponents = getClockwiseOpponents(state.players, playerId, state.config.seatLayout).map((opponent) => ({
     id: opponent.id,
     name: opponent.name,
     color: opponent.color,

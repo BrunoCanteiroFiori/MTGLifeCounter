@@ -34,7 +34,8 @@
     "test:locks": "node --test tests/lifeLocks.test.mjs",
     "test:history": "node --test tests/history.test.mjs",
     "test:shared": "node --test tests/sharedRoom.test.mjs",
-    "test:spin": "node --test tests/firstPlayerSpin.test.mjs"
+    "test:spin": "node --test tests/firstPlayerSpin.test.mjs",
+    "test:seats": "node --test tests/seatLayout.test.mjs"
   },
   "private": true
 }
